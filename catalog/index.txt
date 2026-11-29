@@ -1,13 +1,13 @@
 # מדרשת האמונה – קטלוג המאגר (נבנה 2026-11-29). מזהים ומראי מקום בלבד, בלי טקסטים.
 
 # קבצים:
-- topics.txt (230 שורות)
-- appendices.txt (151 שורות)
-- quran.txt (4320 שורות)
-- torah1.txt (640 שורות)
+- topics.txt (231 שורות)
+- appendices.txt (161 שורות)
+- quran.txt (4335 שורות)
+- torah1.txt (641 שורות)
 - torah2.txt (653 שורות)
 - torah3.txt (470 שורות)
-- torah4.txt (490 שורות)
-- torah5.txt (547 שורות)
-- nakh.txt (736 שורות)
+- torah4.txt (491 שורות)
+- torah5.txt (549 שורות)
+- nakh.txt (743 שורות)
 - hadith.txt (8 שורות)
