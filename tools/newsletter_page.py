@@ -90,6 +90,53 @@ def langify(page):
     return head.replace('</head>', SWITCH + '\n</head>', 1) + ''.join(out)
 
 
+def _clip(t, n=300):
+    t = re.sub(r'\s+', ' ', t).strip()
+    return t if len(t) <= n else t[:n].rsplit(' ', 1)[0] + '…'
+
+
+def seo(page, date, title_he, title_ar):
+    """SEO for an archived newsletter page (Gemini SEO-002/TECH-002, 9.12.2026; idempotent): description cut at a word
+    boundary without the interface lines, Article JSON-LD, og:image size and an <h1> (visually hidden: the e-mail has its own heading)."""
+    if 'name="nl-seo"' in page:
+        return page
+    site = site_url()
+    url = f'{site}newsletter/{date}.html'
+    d = '.'.join(reversed(date.split('-')))
+    body = page.split('<body', 1)[1]
+    text = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<(script|style)[^>]*>.*?</\1>|<[^>]+>', ' ', body, flags=re.S))).strip()
+    k = text.find('לקריאה ולשיתוף באתר')
+    rest = text[k + len('לקריאה ולשיתוף באתר'):] if k >= 0 else ''
+    rest = re.sub(r'^[\s·\d٠-٩]+', '', rest)
+    desc = _clip(f'{title_ar} · {title_he} – النشرة الأسبوعية · הגיליון השבועי, {d}. {rest}', 300)
+    org = {"@type": "Organization", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site,
+           "logo": {"@type": "ImageObject", "url": f'{site}assets/logo-192.png', "width": 192, "height": 192}}
+    ld = {"@context": "https://schema.org", "@type": "Article", "headline": f'{title_ar} · {title_he}'[:110], "inLanguage": ["ar", "he"],
+          "datePublished": date, "url": url, "mainEntityOfPage": {"@type": "WebPage", "@id": url}, "description": desc,
+          "image": {"@type": "ImageObject", "url": f'{site}assets/og-card.png', "width": 1200, "height": 630}, "author": org, "publisher": org}
+    page = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{E(desc)}">', page, count=1)
+    page = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{E(desc)}">', page, count=1)
+    page = page.replace('assets/og-card.png">', 'assets/og-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">', 1)
+    page = page.replace('</head>', f'<meta name="nl-seo" content="1"><script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n</head>', 1)
+    h1 = (f'<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">'
+          f'<span lang="ar">{E(title_ar)}</span> · <span lang="he">{E(title_he)}</span> – {d}</h1>')
+    page = re.sub(r'(<body[^>]*>)', r'\1\n' + h1.replace('\\', '\\\\'), page, count=1)
+    return page
+
+
+def seo_retrofit():
+    idx = json.load(open(os.path.join(ROOT, 'newsletter', 'index.json'), encoding='utf-8'))
+    for n in idx:
+        p = os.path.join(ROOT, n['url'])
+        if not os.path.exists(p):
+            continue
+        t = open(p, encoding='utf-8').read()
+        u = seo(t, n['date'], n['title'], n['titleAr'])
+        if u != t:
+            open(p, 'w', encoding='utf-8').write(u)
+            print('seo:', p)
+
+
 def main(src, date, title_he, title_ar):
     site = site_url()
     body = clean(open(src, encoding='utf-8').read())
@@ -119,7 +166,7 @@ def main(src, date, title_he, title_ar):
 <a href="../index.html#/news" style="color:#1f2a44;font-weight:bold">للاشتراك في النشرة الأسبوعية · להרשמה לגיליון השבועי</a> · {d}</p>
 </body></html>
 """
-    page = langify(page)
+    page = seo(langify(page), date, title_he, title_ar)
     assert '@' not in re.sub(r'<style>.*?</style>', '', page, flags=re.S).replace('@context', ''), 'e-mail address left in page'
     os.makedirs(os.path.join(ROOT, 'newsletter'), exist_ok=True)
     open(os.path.join(ROOT, route), 'w', encoding='utf-8').write(page)
@@ -155,5 +202,7 @@ def retrofit(paths):
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--langs']:
         retrofit(sys.argv[2:])
+    elif sys.argv[1:2] == ['--seo']:
+        seo_retrofit()
     else:
         main(*sys.argv[1:5])

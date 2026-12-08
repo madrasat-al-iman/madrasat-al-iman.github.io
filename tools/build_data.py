@@ -188,6 +188,7 @@ def share_pages(*_):
     n = static_pages.build(sura_he, nakh_ar)
     import glob, newsletter_page    # archived newsletters: Arabic / Hebrew / both switch (idempotent)
     newsletter_page.retrofit(sorted(glob.glob(os.path.join(ROOT, 'newsletter', '20*.html'))))
+    newsletter_page.seo_retrofit()    # description, Article JSON-LD, og:image size, <h1> (idempotent)
     import saadia    # Saadia's Tafsir in Arabic script, per parasha (switch on the Torah pages)
     saadia.build(os.environ.get('CORPORA', '/home/claude/src/'))
     site = static_pages.site_url()
