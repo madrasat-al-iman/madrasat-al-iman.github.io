@@ -101,14 +101,14 @@ const stripPar = s => (s || '').replace(/\s*\(.*\)/, '');
 function setTitle(t) { const site = flipT('מדרשת האמונה · مدرسة الإيمان'); t = t ? flipT(t) : ''; document.title = (t ? t + ' · ' : '') + site; const a = $('#announce'); if (a) a.textContent = t || site; }
 function focusMain() { const h = $('#app h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
 function markTab(t) {
-  $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === t));
+  $$('#tabs a').forEach(a => { const on = a.dataset.tab === t; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   $('#moreBtn').classList.toggle('on', ['n', 'x', 'h', 'saved'].includes(t));
   setMore(false);
 }
 const setMore = open => { $('#more').classList.toggle('open', open); $('#moreBtn').setAttribute('aria-expanded', open ? 'true' : 'false'); };
 $('#moreBtn').onclick = e => { e.stopPropagation(); setMore(!$('#more').classList.contains('open')); };
 document.addEventListener('click', () => setMore(false));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { setMore(false); if (!$('#modal').hidden) { $('#modal').hidden = true; } } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { setMore(false); if (!$('#modal').hidden) closeModal(); } });
 
 /* ---------- settings ---------- */
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('mh_' + k)) ?? d; } catch { return d; } },
@@ -128,9 +128,11 @@ $('#fontUp').onclick = () => { FS = Math.min(1.6, +(FS + .1).toFixed(2)); store.
 $('#fontDown').onclick = () => { FS = Math.max(.8, +(FS - .1).toFixed(2)); store.set('fs', FS); applySettings(); };
 $('#dark').onclick = () => { DARK = !DARK; store.set('dark', DARK); applySettings(); };
 $('#searchForm').onsubmit = e => { e.preventDefault(); const q = $('#q').value.trim(); if (q) location.hash = '#/search/' + encodeURIComponent(q); };
-$('#modalClose').onclick = () => { $('#modal').hidden = true; };
-$('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').hidden = true; };
-function modal(html) { $('#modalBody').innerHTML = html; $('#modal').hidden = false; $('#modalClose').focus(); }
+let MODAL_FROM = null;   // UX-001 (Gemini, 9.12): focus returns to the opener when the dialog closes
+function closeModal() { $('#modal').hidden = true; if (MODAL_FROM && document.contains(MODAL_FROM)) MODAL_FROM.focus(); MODAL_FROM = null; }
+$('#modalClose').onclick = closeModal;
+$('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
+function modal(html) { MODAL_FROM = document.activeElement; $('#modalBody').innerHTML = html; $('#modal').hidden = false; $('#modalClose').focus(); }
 
 /* ---------- study / share ---------- */
 $('#study').onclick = () => {
@@ -203,15 +205,16 @@ document.addEventListener('click', e => {
   const ct = e.target.closest('[data-cite]'); if (ct) { copy(citation(ct.dataset.cite, ct.dataset.citeAr, ct.dataset.citeRoute ? shareUrl(ct.dataset.citeRoute) : location.origin + location.pathname.replace(/index\.html$/, ''))); }
 });
 let AUDIO = null, AUDIO_BTN = null;
+const btnState = (b, on) => { if (!b) return; b.textContent = on ? '❚❚' : '▶'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); };   // UX-001
 function play(key, btn) {
-  if (AUDIO && AUDIO.key === key && !AUDIO.paused) { AUDIO.pause(); btn.textContent = '▶'; return; }
+  if (AUDIO && AUDIO.key === key && !AUDIO.paused) { AUDIO.pause(); btnState(btn, false); return; }
   if (AUDIO) AUDIO.pause();
-  if (AUDIO_BTN && AUDIO_BTN !== btn) AUDIO_BTN.textContent = '▶';
+  if (AUDIO_BTN && AUDIO_BTN !== btn) btnState(AUDIO_BTN, false);
   AUDIO_BTN = btn;
   const [s, a] = key.split(':');
   AUDIO = new Audio(`https://everyayah.com/data/Alafasy_128kbps/${pad(s, 3)}${pad(a, 3)}.mp3`); AUDIO.key = key;
-  AUDIO.play().catch(() => toast('לא ניתן להשמיע · تعذّر التشغيل')); btn.textContent = '❚❚';
-  AUDIO.onended = () => { btn.textContent = '▶'; };
+  AUDIO.play().catch(() => { btnState(btn, false); toast('לא ניתן להשמיע · تعذّر التشغيل'); }); btnState(btn, true);
+  AUDIO.onended = () => { btnState(btn, false); };
 }
 
 function parallelCard(p, route, showBible, o = {}) {
@@ -626,7 +629,7 @@ async function viewQuran(su, v) {
   const secOf = p => { const a = p.a || 1; let k = secs.length - 1; while (k > 0 && secs[k].f > a) k--; return k; };
   const vrow = (x, ids) => `<div class="vrow"${ids ? ` id="v-${x.v}"` : ''}>
       <div class="he layer-text" data-v="${x.v}"><a class="num" href="#/a/${su}/${x.v}">${x.v}</a><span class="vt">${esc(x.he)}</span></div>
-      <div class="ar q-text layer-text" lang="ar">${esc(x.ar)} <span class="num">﴿${arNum(x.v)}﴾</span><button type="button" class="play" data-play="${su}:${x.v}" title="השמע · استمع" aria-label="השמע פסוק ${su}:${x.v} · استمع إلى الآية ${arNum(su)}:${arNum(x.v)}">▶</button></div>
+      <div class="ar q-text layer-text" lang="ar">${esc(x.ar)} <span class="num">﴿${arNum(x.v)}﴾</span><button type="button" class="play" aria-pressed="false" data-play="${su}:${x.v}" title="השמע · استمع" aria-label="השמע פסוק ${su}:${x.v} · استمع إلى الآية ${arNum(su)}:${arNum(x.v)}">▶</button></div>
       ${ids && x.notes ? `<div class="saadia layer-note"><b>${L('הערת תרגום', 'ملاحظة الترجمة')}:</b> <span class="col-he">${esc(x.notes.join(' · '))}</span> <span class="col-ar ar muted" lang="ar">(ملاحظة على صياغة الترجمة العبرية)</span></div>` : ''}
     </div>`;
   const multi = secs.length > 1;
