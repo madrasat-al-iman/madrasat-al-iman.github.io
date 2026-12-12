@@ -31,8 +31,33 @@ def gem(n):
     return out
 
 
+def _dar(o):
+    """Darussalam is the default Hebrew translation of the Quran (owner, 12.12.2026): the build stores its wording of each
+    quotation next to ours (textHeDar / qHeDar / heDar); the static pages show it."""
+    if isinstance(o, list):
+        for x in o: _dar(x)
+    elif isinstance(o, dict):
+        for a, b in (('textHe', 'textHeDar'), ('qHe', 'qHeDar'), ('he', 'heDar')):
+            if o.get(b): o[a] = o[b]
+        for v in o.values():
+            if isinstance(v, (dict, list)): _dar(v)
+    return o
+
+
 def J(p):
-    return json.load(open(os.path.join(DATA, p), encoding='utf-8'))
+    d = _dar(json.load(open(os.path.join(DATA, p), encoding='utf-8')))
+    m = re.match(r'quran/(\d{3})\.json$', p)
+    if m and os.path.exists(os.path.join(DATA, 'dar', m.group(1) + '.json')):
+        dar = json.load(open(os.path.join(DATA, 'dar', m.group(1) + '.json'), encoding='utf-8'))
+        for v in d['verses']:
+            v['he'] = dar.get(str(v['v'])) or v['he']
+    return d
+
+
+DAR_HE = ('<p class="small">התרגום העברי של הקוראן: עמותת דארוסלאם, מרכז דאר אלסלאם בירושלים – גרסה 1.0.3, מתוך '
+          '<a href="https://quranenc.com/he/browse/hebrew_darussalam">QuranEnc.com</a></p>')
+DAR_AR = ('<p class="small" lang="ar">الترجمة العبرية لمعاني القرآن الكريم: جمعية دار السلام، مركز دار السلام في القدس – الإصدار 1.0.3، '
+          'عن <a href="https://quranenc.com/he/browse/hebrew_darussalam">QuranEnc.com</a></p>')
 
 
 def clip(t, n):
@@ -125,7 +150,7 @@ def _page(site, route, title, title_ar, desc, body, crumbs, seo, hef):
 {body}
 <p><a class="btn" href="{E(app_url)}"><span class="l-he">לתצוגה המלאה באתר</span><span class="l-ar" lang="ar">إلى العرض الكامل في الموقع</span></a></p>
 </main>
-<footer class="foot"><p>מדרשת האמונה — מאגר דו־לשוני של מקבילות בין המקרא, חז״ל, הקוראן והחדית׳ · <span lang="ar">مدرسة الإيمان — قاعدة بيانات ثنائية اللغة للتوازيات</span></p><p><a href="https://docs.google.com/forms/d/e/1FAIpQLSe1PneLa7cO6eKE2X4e95ls7tM-3C8emGgp_rlZvDlTSaRG2w/viewform">הרשמה לגיליון השבועי · <span lang="ar">الاشتراك في النشرة الأسبوعية</span></a></p><p>צור קשר · <span lang="ar">تواصل معنا</span>: <a href="mailto:madrasataliman@gmail.com" dir="ltr">madrasataliman@gmail.com</a> · <a href="{up}index.html#/contact">כל דרכי הקשר ומאמרי אורח · <span lang="ar">كلّ طرق التواصل ومقالات الضيوف</span></a></p><p class="social-row"><span class="social"><a href="https://www.facebook.com/profile.php?id=61596889471323" target="_blank" rel="noopener" title="Facebook" aria-label="Facebook"><img src="{up}assets/icons/facebook.svg" width="20" height="20" alt="Facebook"></a><a href="https://www.instagram.com/madrasataliman/" target="_blank" rel="noopener" title="Instagram" aria-label="Instagram"><img src="{up}assets/icons/instagram.svg" width="20" height="20" alt="Instagram"></a><a href="https://x.com/madrasataliman" target="_blank" rel="noopener" title="X" aria-label="X"><img src="{up}assets/icons/x.svg" width="20" height="20" alt="X"></a><a href="https://t.me/madrasat_al_iman" target="_blank" rel="noopener" title="Telegram" aria-label="Telegram"><img src="{up}assets/icons/telegram.svg" width="20" height="20" alt="Telegram"></a><a href="https://whatsapp.com/channel/0029VbDmLGZLdQeVpyVroX2V" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp"><img src="{up}assets/icons/whatsapp.svg" width="20" height="20" alt="WhatsApp"></a></span></p></footer>
+<footer class="foot">{((DAR_HE + DAR_AR) if hef else (DAR_AR + DAR_HE)) if route.startswith(('a/', 'b/', 'n/', 'c/')) and not route.endswith('/index') else ''}<p>מדרשת האמונה — מאגר דו־לשוני של מקבילות בין המקרא, חז״ל, הקוראן והחדית׳ · <span lang="ar">مدرسة الإيمان — قاعدة بيانات ثنائية اللغة للتوازيات</span></p><p><a href="https://docs.google.com/forms/d/e/1FAIpQLSe1PneLa7cO6eKE2X4e95ls7tM-3C8emGgp_rlZvDlTSaRG2w/viewform">הרשמה לגיליון השבועי · <span lang="ar">الاشتراك في النشرة الأسبوعية</span></a></p><p>צור קשר · <span lang="ar">تواصل معنا</span>: <a href="mailto:madrasataliman@gmail.com" dir="ltr">madrasataliman@gmail.com</a> · <a href="{up}index.html#/contact">כל דרכי הקשר ומאמרי אורח · <span lang="ar">كلّ طرق التواصل ومقالات الضيوف</span></a></p><p class="social-row"><span class="social"><a href="https://www.facebook.com/profile.php?id=61596889471323" target="_blank" rel="noopener" title="Facebook" aria-label="Facebook"><img src="{up}assets/icons/facebook.svg" width="20" height="20" alt="Facebook"></a><a href="https://www.instagram.com/madrasataliman/" target="_blank" rel="noopener" title="Instagram" aria-label="Instagram"><img src="{up}assets/icons/instagram.svg" width="20" height="20" alt="Instagram"></a><a href="https://x.com/madrasataliman" target="_blank" rel="noopener" title="X" aria-label="X"><img src="{up}assets/icons/x.svg" width="20" height="20" alt="X"></a><a href="https://t.me/madrasat_al_iman" target="_blank" rel="noopener" title="Telegram" aria-label="Telegram"><img src="{up}assets/icons/telegram.svg" width="20" height="20" alt="Telegram"></a><a href="https://whatsapp.com/channel/0029VbDmLGZLdQeVpyVroX2V" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp"><img src="{up}assets/icons/whatsapp.svg" width="20" height="20" alt="WhatsApp"></a></span></p></footer>
 </body></html>
 """
 

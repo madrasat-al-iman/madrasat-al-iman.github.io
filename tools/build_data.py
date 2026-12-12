@@ -216,6 +216,20 @@ def main(fa, fb, fc):
     C = load_workbook(fc, read_only=True)
     search = []  # [kind, label, route, text]
 
+    # ---------------- Darussalam Hebrew translation (site default, owner 12.12.2026) ----------------
+    import darussalam
+    DAR = darussalam.build(os.environ.get('CORPORA', '/home/claude/src/'))
+    QHE = {}
+    for r in rows(A, 'קוראן')[1]:
+        if I(r[0]) and I(r[2]) and S(r[4]):
+            QHE[(I(r[0]), I(r[2]))] = S(r[4])
+    ndar = defaultdict(int)
+
+    def dar_of(text, refs, kind):
+        t = darussalam.convert(text, refs, QHE, DAR)
+        ndar[kind + ('' if t else '-kept')] += 1 if text else 0
+        return t
+
     # ---------------- dating of post-biblical works (C: תיארוך מקורות) ----------------
     _, dtr = rows(C, 'תיארוך מקורות')
     DT = dating.load([[S(c) for c in r] for r in dtr])
@@ -261,7 +275,8 @@ def main(fa, fb, fc):
             from_quran[book].append({'id': S(r[0]), 'c': c1, 'v': v1, 'c2': c2, 'v2': v2, 'su': su, 'a': a, 'b': b,
                                      'ref': S(r[9]), 'refAr': S(r[10]), 'note': S(r[12]), 'noteAr': S(r[13]),
                                      'qAr': S(r[15]), 'qHe': S(r[16]), 'bibleHe': S(r[17]), 'bibleAr': S(r[18]),
-                                     'strength': S(r[21]), 'topic': S(r[6])})
+                                     'strength': S(r[21]), 'topic': S(r[6]),
+                                     'qHeDar': dar_of(S(r[16]), [(su, a, b)], 'fq')})
             break   # anchor each A row once, at its first Tanakh passage
 
     def fq_dedupe(fq, pars):
@@ -317,6 +332,8 @@ def main(fa, fb, fc):
              'hadithHe': g(r, 'חדית׳ מתורגמים נוספים (מאגר המועמדים, 17.11)'),
              'hadithAr': g(r, 'أحاديث مترجمة إضافية (مجموعة المرشحين)')}
         p['dt'] = dt(p['src'], p['note'])
+        if p['textHe'] and 'קוראן' in (p['type'] or ''):
+            p['textHeDar'] = dar_of(p['textHe'], quran_refs(p['src']), 'torah')
         tpar[bk].append(p)
 
     # Saadia notes
@@ -378,6 +395,9 @@ def main(fa, fb, fc):
                                 'textAr': g2('טקסט ערבי (קוראן / חדית׳)'), 'textHe': g2('תרגום עברי (טיוטה)'),
                                 'verify': g2('אימות'), 'strength': g2('עוצמת הקשר'),
                                 'dt': dt(g2('המקור האסלאמי'), g2('הקשר / הערה'))})
+        x = nbooks[S(r[0])][-1]
+        if x['textHe'] and 'קוראן' in (x['type'] or ''):
+            x['textHeDar'] = dar_of(x['textHe'], quran_refs(x['src']), 'nakh')
     order = [v for k, v in bible.HE_NAME.items() if k in bible.HEFILE][5:]
     nak_list = []
     nfq_n = 0
@@ -472,7 +492,7 @@ def main(fa, fb, fc):
             search.append(['t', f'הערת תרגום {su}:{k[1]}', f'a/{su}/{k[1]}', light(' '.join(notes))])
 
     # Quran full text search index (separate, larger)
-    qsearch = [[su, x['v'], light(x['ar']), light(x['he'])] for su in sorted(suras) for x in suras[su]]
+    qsearch = [[su, x['v'], light(x['ar']), light(DAR.get((su, x['v'])) or x['he']), light(x['he'])] for su in sorted(suras) for x in suras[su]]
     dump('search_quran.json', qsearch)
 
     # ---------------- Hadith texts (A) ----------------
@@ -518,6 +538,8 @@ def main(fa, fb, fc):
         bycode[S(r[0])].append({'kind': S(r[1]), 'kindAr': S(r[2]), 'ref': S(r[3]), 'refAr': S(r[4]), 'he': S(r[5]),
                                 'ar': S(r[6]), 'dt': dt(S(r[3]), S(r[7]))})
         src = bycode[S(r[0])][-1]
+        if S(r[1]) == 'קוראן' and S(r[5]):
+            src['heDar'] = dar_of(S(r[5]), quran_refs(S(r[3])), 'topic')
         both = bool(S(r[5]) and S(r[6]))   # a "translation pending" note is stale once both texts exist
         src['note'] = None if both and S(r[7]) in PLACEHOLDER else S(r[7])
         src['noteAr'] = None if both and S(r[8]) in PLACEHOLDER else S(r[8])
@@ -551,6 +573,7 @@ def main(fa, fb, fc):
     share_pages(ctopics, plist, sura_list, nak_list)
     dump('search.json', search)
     print(json.dumps(meta['counts'], ensure_ascii=False))
+    print('darussalam', dict(ndar))
     import catalog
     print('catalog', catalog.main())
 

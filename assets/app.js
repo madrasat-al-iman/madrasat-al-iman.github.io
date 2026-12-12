@@ -22,8 +22,19 @@ const flipT = t => HEF ? t : t.split(' · ').reverse().join(' · ');
 const PENDING = `<span class="pending" lang="ar">الترجمة العربية قيد الإعداد</span>`;
 const PENDING_HE = `<span class="pending">התרגום לעברית – בהכנה</span>`;
 async function J(path) {
-  if (!cache[path]) cache[path] = fetch('data/' + path).then(r => { if (!r.ok) throw new Error(path); return r.json(); });
+  if (!cache[path]) cache[path] = fetch('data/' + path).then(r => { if (!r.ok) throw new Error(path); return r.json(); }).then(qtr);
   return cache[path];
+}
+/* Hebrew translation of the Quran: Darussalam (default, owner 12.12.2026), ours ("mh") or Reckendorf ("rk", sura pages only).
+   The build adds the Darussalam wording of every Hebrew Quran quotation (textHeDar / qHeDar / heDar); unless the reader chose
+   ours, it replaces the quotation as soon as the data is loaded, so cards, de-duplication and copying all use it. */
+let HETR = (() => { try { return JSON.parse(localStorage.getItem('mh_hetr')) || 'dh'; } catch { return 'dh'; } })();
+function qtr(o) {
+  if (!o || typeof o !== 'object') return o;
+  if (Array.isArray(o)) { o.forEach(qtr); return o; }
+  if (HETR !== 'mh') for (const [a, b] of [['textHe', 'textHeDar'], ['qHe', 'qHeDar'], ['he', 'heDar']]) if (o[b]) o[a] = o[b];
+  for (const k in o) if (o[k] && typeof o[k] === 'object') qtr(o[k]);
+  return o;
 }
 const pad = (n, w) => String(n).padStart(w, '0');
 function gem(n) {
@@ -437,7 +448,7 @@ async function viewAbout(anchor) {
     <li><b>התורה ופירוש האסלאם</b> – התורה לפי הפרשות, בנוסח המסורה ובתרגום ון־דייק, עם המקבילות מן הקוראן ומן החדית׳ והערות מתפסיר רס״ג.</li>
     <li><b>נביאים וכתובים, נספחים וחדית׳</b>.</li></ul>
     <h3 id="method">עקרונות העבודה והתרגום</h3>
-    <ul><li><b>מקור ותרגום זה לצד זה.</b> כל טקסט מובא בלשון המקור ובתרגום: המקרא בנוסח המסורה ובתרגום ון־דייק לערבית; הקוראן בכתיב העות׳מאני ובתרגום עברי חדש שהוכן למאגר; החדית׳ בנוסח הערבי ובתרגום עברי של המאגר; מקורות חז״ל בלשונם ובתרגום לערבית.</li>
+    <ul><li><b>מקור ותרגום זה לצד זה.</b> כל טקסט מובא בלשון המקור ובתרגום: המקרא בנוסח המסורה ובתרגום ון־דייק לערבית; הקוראן בכתיב העות׳מאני ובתרגום העברי של עמותת דארוסלאם (גרסה 1.0.3, מתוך QuranEnc.com, כלשונו), ולצדו – לבחירה בדפי הסורות – התרגום החדש שהוכן למאגר ותרגום רקנדורף (1857); החדית׳ בנוסח הערבי ובתרגום עברי של המאגר; מקורות חז״ל בלשונם ובתרגום לערבית.</li>
     <li><b>ציטוט מלא.</b> המקורות מובאים ברצף עד סוף העניין, בלי השמטות באמצע. קיצור נעשה רק כשההמשך אינו נוגע לעניין, ולעולם לא בגלל אורך.</li>
     <li><b>סיווג המקבילה והסבר הקשר.</b> כל מקבילה מסווגת לפי מידת הקרבה (מובהקת, נושאית, אפשרית ועוד), ולצדה הסבר קצר של הקשר בין המקורות.</li>
     <li><b>תיארוך.</b> לספרות שלאחר המקרא (חז״ל, תרגומים, ספרות חיצונית, ברית חדשה, פרשנות) מצוין תיארוך משוער; למקרא, לקוראן ולחדית׳ לא ניתן תיארוך.</li>
@@ -464,7 +475,7 @@ async function viewAbout(anchor) {
     <li><b>التوراة وتفسير الإسلام</b> – التوراة حسب البرشيوت، بنص المسوراه وترجمة فان دايك، مع التوازيات من القرآن والحديث وملاحظات من تفسير سعديا الفيومي.</li>
     <li><b>الأنبياء والكتب، والملاحق، والحديث</b>.</li></ul>
     <h3>مبادئ العمل والترجمة</h3>
-    <ul><li><b>النص الأصلي والترجمة جنبًا إلى جنب.</b> يُعرض كل نص بلغته الأصلية وبترجمة: المقرا بنص المسوراه وبترجمة فان دايك العربية؛ والقرآن بالرسم العثماني وبترجمة عبرية جديدة أُعدّت للمشروع؛ والحديث بنصه العربي وبترجمة عبرية من إعداد القاعدة؛ ومصادر الحكماء بلغتها وبترجمة عربية.</li>
+    <ul><li><b>النص الأصلي والترجمة جنبًا إلى جنب.</b> يُعرض كل نص بلغته الأصلية وبترجمة: المقرا بنص المسوراه وبترجمة فان دايك العربية؛ والقرآن بالرسم العثماني وبالترجمة العبرية لجمعية دار السلام (الإصدار 1.0.3، عن QuranEnc.com، بنصّها)، وإلى جانبها – للاختيار في صفحات السور – الترجمة الجديدة التي أُعدّت للمشروع وترجمة ريكندورف (1857)؛ والحديث بنصه العربي وبترجمة عبرية من إعداد القاعدة؛ ومصادر الحكماء بلغتها وبترجمة عربية.</li>
     <li><b>الاقتباس الكامل.</b> تُورَد المصادر متصلةً حتى نهاية المعنى، دون حذف في وسطها. ولا يُختصر النص إلا حين لا يتعلق ما بعده بالموضوع، ولا يُختصر لطوله أبدًا.</li>
     <li><b>تصنيف التوازي وبيان الصلة.</b> يُصنَّف كل توازٍ بحسب درجة القرب (صريح، موضوعي، محتمل وغير ذلك)، ويرافقه بيان موجز للصلة بين المصادر.</li>
     <li><b>التأريخ.</b> يُذكر تأريخ تقريبي للأدب اللاحق للمقرا (أدب الحكماء، والترجمات، والأدب الخارجي، والعهد الجديد، والتفاسير)؛ أما المقرا والقرآن والحديث فلا تُؤرَّخ.</li>
@@ -589,15 +600,19 @@ function quranSide(cur) {
   return `<aside class="side"><input type="search" id="sfilter" placeholder="סינון סורות · تصفية السور" aria-label="סינון סורות · تصفية السور" style="width:100%;margin-bottom:6px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">
   <div id="slist">${META.suras.map(s => `<a href="#/a/${s.n}" class="${s.n === cur ? 'on' : ''}" data-f="${esc(norm(s.name + ' ' + SURA_HE[s.n] + ' ' + s.n))}"><span>${s.n}. ${L(esc(SURA_HE[s.n]), esc(s.name))}</span><span class="n">${s.parallels || ''}</span></a>`).join('')}</div></aside>`;
 }
-/* Hebrew translation on the sura pages: ours (default) or Reckendorf 1857 */
+/* Hebrew translation on the sura pages: Darussalam (default), ours, or Reckendorf 1857 */
 async function setHeTr(su, m) {
+  if (!['dh', 'mh', 'rk'].includes(m)) m = 'dh';
   $$('.trsw [data-hetr]').forEach(b => b.classList.toggle('on', b.dataset.hetr === m));
-  const note = $('.trnote'); if (note) note.hidden = m !== 'rk';
+  $$('.trnote[data-for]').forEach(n => { n.hidden = n.dataset.for !== m; });
   const R = m === 'rk' ? await J(`reck/${pad(su, 3)}.json`).catch(() => null) : null;
-  $$('.vrow .he[data-v]').forEach(el => { const t = $('.vt', el); if (!t) return;
+  const D = m === 'dh' ? await J(`dar/${pad(su, 3)}.json`).catch(() => null) : null;
+  $$('[data-qv]').forEach(t => {
     if (t.dataset.mh === undefined) t.dataset.mh = t.textContent;
-    if (!R) { t.textContent = t.dataset.mh; t.classList.remove('rk'); t.removeAttribute('title'); return; }
-    const x = R[el.dataset.v]; t.classList.add('rk');
+    t.classList.remove('rk'); t.removeAttribute('title');
+    if (D) { t.textContent = D[t.dataset.qv] || t.dataset.mh; return; }
+    if (!R) { t.textContent = t.dataset.mh; return; }
+    const x = R[t.dataset.qv]; t.classList.add('rk');
     t.textContent = x ? (x[0] || '(כלול בפסוק הקודם בתרגום רקנדורף)') : '(אין לפסוק זה מקבילה בנוסח רקנדורף שבוויקיטקסט)';
     t.title = x ? `רקנדורף, פסוק ${x[1]}` : ''; });
 }
@@ -628,7 +643,7 @@ async function viewQuran(su, v) {
   const secs = starts.map((f, k) => ({ f, t: k + 1 < starts.length ? starts[k + 1] - 1 : last }));
   const secOf = p => { const a = p.a || 1; let k = secs.length - 1; while (k > 0 && secs[k].f > a) k--; return k; };
   const vrow = (x, ids) => `<div class="vrow"${ids ? ` id="v-${x.v}"` : ''}>
-      <div class="he layer-text" data-v="${x.v}"><a class="num" href="#/a/${su}/${x.v}">${x.v}</a><span class="vt">${esc(x.he)}</span></div>
+      <div class="he layer-text" data-v="${x.v}"><a class="num" href="#/a/${su}/${x.v}">${x.v}</a><span class="vt" data-qv="${x.v}">${esc(x.he)}</span></div>
       <div class="ar q-text layer-text" lang="ar">${esc(x.ar)} <span class="num">﴿${arNum(x.v)}﴾</span><button type="button" class="play" aria-pressed="false" data-play="${su}:${x.v}" title="השמע · استمع" aria-label="השמע פסוק ${su}:${x.v} · استمع إلى الآية ${arNum(su)}:${arNum(x.v)}">▶</button></div>
       ${ids && x.notes ? `<div class="saadia layer-note"><b>${L('הערת תרגום', 'ملاحظة الترجمة')}:</b> <span class="col-he">${esc(x.notes.join(' · '))}</span> <span class="col-ar ar muted" lang="ar">(ملاحظة على صياغة الترجمة العبرية)</span></div>` : ''}
     </div>`;
@@ -637,7 +652,7 @@ async function viewQuran(su, v) {
     const vs = d.verses.filter(x => x.v >= S.f && x.v <= S.t); if (!vs.length) return '';
     const ps = all.filter(x => secOf(x[1]) === k), rg = S.f === S.t ? `${S.f}` : `${S.f}–${S.t}`, rgA = S.f === S.t ? arNum(S.f) : `${arNum(S.f)}–${arNum(S.t)}`;
     return `<details class="unit" data-unit="${multi ? `קטע ${k + 1}: ` : ''}פסוקים ${rg}" data-unit-ar="الآيات ${rgA}"><summary class="unit-h"><h2>${L(`פסוקים ${rg}`, `الآيات ${rgA}`)}</h2>
-      <span class="opening"><span class="col-ar ar" lang="ar">${esc(vs[0].ar)}</span><span class="col-he">${esc(vs[0].he)}</span></span>
+      <span class="opening"><span class="col-ar ar" lang="ar">${esc(vs[0].ar)}</span><span class="col-he" data-qv="${vs[0].v}">${esc(vs[0].he)}</span></span>
       <span class="cnt">${L(`${vs.length} פסוקים${ps.length ? ` · ${ps.length} מקבילות` : ''}`, `${arNum(vs.length)} آية${ps.length ? ` · ${arNum(ps.length)} توازيًا` : ''}`)}</span></summary>
       <details class="vfold"><summary>${L(`קריאת הפסוקים (${vs.length})`, `قراءة الآيات (${arNum(vs.length)})`)}</summary><div class="verses">${vs.map(x => vrow(x, true)).join('')}</div></details>
       ${ps.length ? `<div class="layer-par"><h3 class="par-h">${L('תפסיר עם הספר', 'تفسير أهل الكتاب')} <span class="muted small">(${ps.length})</span></h3>${seenHtml(ps.map(x => card(qded.get(x), FOLDED)).join(''))}</div>` : ''}
@@ -648,8 +663,10 @@ async function viewQuran(su, v) {
     <div class="muted">${L(`${d.verses.length} פסוקים · ${d.parallels.length + d.bible.length} מקבילות`, `${arNum(d.verses.length)} آية · ${arNum(d.parallels.length + d.bible.length)} توازيًا`)}</div>
     ${shareBar(`סורה ${su}: ${SURA_HE[su]}`, `سورة ${d.name}`, 'הסורה בערבית ובתרגום עברי, עם המקבילות מן המקרא ומספרות חז״ל', 'السورة بالعربية وبترجمة عبرية، مع التوازيات من المقرا وأدب الحكماء', `a/${su}`)}
     ${NAV}
-    <div class="trsw" role="group" aria-label="התרגום העברי · الترجمة العبرية"><span class="muted small">${L('התרגום העברי:', 'الترجمة العبرية:')}</span><button type="button" data-hetr="mh">${L('מדרשת האמונה', 'مدرسة الإيمان')}</button><button type="button" data-hetr="rk">${L('רקנדורף (1857)', 'ريكندورف (1857)')}</button></div>
-    <p class="trnote small muted" hidden>${L('תרגום צבי חיים (הרמן) רקנדורף, „אלקוראן או המקרא“, לייפציג תרי״ז/1857 – התרגום הראשון של הקוראן לעברית; לפי ויקיטקסט (טקסט שלא הוגה), בלי הערות המתרגם. רקנדורף מחלק את הפסוקים אחרת, והחלוקה הותאמה אוטומטית למספור המקובל. הציטוטים במקבילות – לפי תרגום מדרשת האמונה.', 'ترجمة تسفي حاييم (هرمان) ريكندورف «القرآن أو المقرا»، لايبزيغ 1857 – أول ترجمة للقرآن إلى العبرية؛ حسب ويكي مصدر (نص غير مدقق)، دون حواشي المترجم. يقسّم ريكندورف الآيات تقسيمًا آخر، وقد طوبق آليًا مع الترقيم المعتمد. الاقتباسات في التوازيات حسب ترجمة مدرسة الإيمان.')}</p>
+    <div class="trsw" role="group" aria-label="התרגום העברי · الترجمة العبرية"><span class="muted small">${L('התרגום העברי:', 'الترجمة العبرية:')}</span><button type="button" data-hetr="dh">${L('דאר אלסלאם', 'دار السلام')}</button><button type="button" data-hetr="rk">${L('רקנדורף (1857)', 'ريكندورف (1857)')}</button><button type="button" data-hetr="mh">${L('מדרשת האמונה', 'مدرسة الإيمان')}</button></div>
+    <p class="trnote small muted" data-for="dh" hidden>${L('תרגום עמותת דארוסלאם (מרכז דאר אלסלאם בירושלים), גרסה 1.0.3, מתוך QuranEnc.com – כלשונו. זהו התרגום שמוצג באתר כברירת מחדל, גם בציטוטי הקוראן שבמקבילות.', 'ترجمة جمعية دار السلام (مركز دار السلام في القدس)، الإصدار 1.0.3، عن موقع QuranEnc.com – بنصّها. هذه هي الترجمة المعروضة في الموقع افتراضيًا، وفي اقتباسات القرآن في التوازيات أيضًا.')}</p>
+    <p class="trnote small muted" data-for="rk" hidden>${L('תרגום צבי חיים (הרמן) רקנדורף, „אלקוראן או המקרא“, לייפציג תרי״ז/1857 – התרגום הראשון של הקוראן לעברית; לפי ויקיטקסט (טקסט שלא הוגה), בלי הערות המתרגם. רקנדורף מחלק את הפסוקים אחרת, והחלוקה הותאמה אוטומטית למספור המקובל. הציטוטים במקבילות – לפי תרגום דאר אלסלאם.', 'ترجمة تسفي حاييم (هرمان) ريكندورف «القرآن أو المقرا»، لايبزيغ 1857 – أول ترجمة للقرآن إلى العبرية؛ حسب ويكي مصدر (نص غير مدقق)، دون حواشي المترجم. يقسّم ريكندورف الآيات تقسيمًا آخر، وقد طوبق آليًا مع الترقيم المعتمد. الاقتباسات في التوازيات حسب ترجمة دار السلام.')}</p>
+    <p class="trnote small muted" data-for="mh" hidden>${L('תרגום מדרשת האמונה – התרגום שהוכן בשביל המאגר. הבחירה נשמרת גם לציטוטי הקוראן שבמקבילות בשאר הדפים.', 'ترجمة مدرسة الإيمان – الترجمة التي أُعدّت لقاعدة البيانات. يُحفظ الاختيار لاقتباسات القرآن في التوازيات في سائر الصفحات أيضًا.')}</p>
     <details class="vfold whole"><summary>${L(`קריאת הסורה ברצף, בלי המקבילות (${d.verses.length} פסוקים)`, `قراءة السورة متصلةً دون التوازيات (${arNum(d.verses.length)} آية)`)}</summary><div class="verses">${d.verses.map(x => vrow(x, false)).join('')}</div></details>
     <div class="units-h"><h2>${L(`הסורה ${multi ? 'לפי קטעים' : ''}, עם תפסיר עם הספר`.replace(' ,', ','), `السورة${multi ? ' حسب المقاطع' : ''}، مع تفسير أهل الكتاب`)}</h2>${foldAllBtn()}</div>
     ${body}
@@ -657,8 +674,8 @@ async function viewQuran(su, v) {
       <p class="muted small">${L('מבחר מן המקבילות המובהקות בסורה. לחצו על מקבילה כדי לקרוא אותה במלואה.', 'مختارات من أوضح التوازيات في السورة. اضغطوا على أي توازٍ لقراءته كاملًا.')}</p>
       ${keyP.map(x => card(x, { fold: true, pre: x[0] === 'p' ? 'kp' : 'kb', goto: x[0] === 'p' ? `qp-${x[1].id}` : `qb-${x[1].k}` })).join('')}</section>` : ''}
     <div class="pager">${su > 1 ? `<a class="btn" href="#/a/${su - 1}">→ ${L(`סורה ${su - 1}: ${SURA_HE[su - 1]}`, `سورة ${arNum(su - 1)}`)}</a>` : '<span></span>'}${su < 114 ? `<a class="btn" href="#/a/${su + 1}">${L(`סורה ${su + 1}: ${SURA_HE[su + 1]}`, `سورة ${arNum(su + 1)}`)} ←</a>` : ''}</div>`;
-  setHeTr(su, store.get('hetr', 'mh'));
-  $('.trsw', app).onclick = e => { const b = e.target.closest('[data-hetr]'); if (!b) return; store.set('hetr', b.dataset.hetr); setHeTr(su, b.dataset.hetr); };
+  setHeTr(su, HETR);
+  $('.trsw', app).onclick = e => { const b = e.target.closest('[data-hetr]'); if (!b) return; store.set('hetr', b.dataset.hetr); if ((HETR === 'mh') !== (b.dataset.hetr === 'mh')) for (const k in cache) delete cache[k]; HETR = b.dataset.hetr; setHeTr(su, b.dataset.hetr); };
   buildNav($('.page', app), [['.vfold.whole', 'הסורה ברצף', 'السورة متصلة'], ['.par-h', 'תפסיר עם הספר', 'تفسير أهل الكتاب', 'par'], ['.layer-note', 'הערות תרגום', 'ملاحظات الترجمة', 'note'], ['.keypar', 'מקבילות נבחרות', 'توازيات مختارة']], multi ? '.unit[data-unit]' : '', ['קטע בסורה', 'مقطع في السورة']);
   $('#slist a.on')?.scrollIntoView({ block: 'nearest' });
   scrollToAnchor(v && `v-${v}`);
@@ -957,8 +974,8 @@ async function viewSearch(q) {
   };
   paint(null);                                   // the large Quran index is fetched after the first results are on screen
   const qi = await J('search_quran.json');
-  if (!qi.folded) qi.folded = qi.map(r => [fold(r[2]), fold(r[3])]);
-  const qv = qi.filter((r, k) => hit(qi.folded[k][0]) || hit(qi.folded[k][1]));
+  if (!qi.folded) { if (HETR === 'mh') qi.forEach(r => { if (r[4]) [r[3], r[4]] = [r[4], r[3]]; }); qi.folded = qi.map(r => [fold(r[2]), fold(r[3]), fold(r[4])]); }
+  const qv = qi.filter((r, k) => hit(qi.folded[k][0]) || hit(qi.folded[k][1]) || hit(qi.folded[k][2]));
   if (location.hash.startsWith('#/search/')) paint(qv);
 }
 /* letter folding that keeps string length, so a match in the folded text marks the same span in the displayed text */
@@ -1015,6 +1032,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   applySettings();
   META = await J('meta.json');
   $('#built').innerHTML = L(`עדכון אחרון: ${META.built}`, `آخر تحديث: ${META.built}`);
+  /* Darussalam credit (QuranEnc terms 2–3): in the footer of every page that shows Quran text */
+  const qc = $('#qcredit'); let qcT = 0;
+  if (qc) new MutationObserver(() => { cancelAnimationFrame(qcT); qcT = requestAnimationFrame(() => { qc.hidden = !app.querySelector('.q-text, [data-qv], .results a[href^="#/a/"]'); }); }).observe(app, { childList: true, subtree: true });
   updSavedCount();
   guestList().then(g => { const m = $('#guestMenu'); if (m && g.length) m.hidden = false; });
   route();
