@@ -160,6 +160,17 @@ def hanukkah_dates():
     return out
 
 
+# 27 Rajab (al-Isra wal-Mi'raj, by the common tradition), Umm al-Qura calendar; the actual date depends on the
+# sighting of the moon, so the site says "approximately". Computed with hijri-converter (13.12.2026) for 1448–1452 AH.
+ISRA_DATES = ['2027-01-05', '2027-12-25', '2028-12-14', '2029-12-03', '2030-11-23']
+
+
+def isra_dates():
+    """[[day, day], ...] of 27 Rajab still ahead (or today)"""
+    today = datetime.date.today().isoformat()
+    return [[d, d] for d in ISRA_DATES if d >= today]
+
+
 def parsha_weeks(parashot):
     """[[date of Shabbat, [parasha i, ...]], ...] for the Land of Israel reading cycle, a year back to three years ahead"""
     try:
@@ -562,7 +573,7 @@ def main(fa, fb, fc):
     dump('appendices.json', app)
 
     used_dt.add('saadia')
-    meta = {'built': datetime.date.today().isoformat(), 'weekly': parsha_weeks(parashot), 'hanukkah': hanukkah_dates(), 'dating': {k: v for k, v in DT.items() if k in used_dt},
+    meta = {'built': datetime.date.today().isoformat(), 'weekly': parsha_weeks(parashot), 'hanukkah': hanukkah_dates(), 'isra': isra_dates(), 'dating': {k: v for k, v in DT.items() if k in used_dt},
             'parashot': plist, 'nakh': nak_list, 'suras': sura_list, 'hadith': coll_list, 'themes': themes,
             'counts': {'torahParallels': sum(len(v) for v in tpar.values()), 'nakhParallels': sum(len(v) for v in nbooks.values()),
                        'quranParallels': sum(len(v) for v in vpar.values()), 'topics': len(ctopics),
