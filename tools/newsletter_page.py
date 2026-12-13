@@ -8,6 +8,7 @@
 הפלט: newsletter/<date>.html, שורה ב־newsletter/index.json (החדש ראשון, בלי כפילות), ושורה ב־sitemap.xml.
 הדף לא יכיל שום כתובת מייל: כל כתובת נמחקת, ושורות ההסרה במייל מוחלפות בקישור להרשמה ולארכיון.
 """
+import datetime
 import html, json, os, re, sys, urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -186,8 +187,12 @@ def main(src, date, title_he, title_ar):
     if os.path.exists(sp):
         sm = open(sp, encoding='utf-8').read()
         if url not in sm:
-            sm = sm.replace('</urlset>', f'  <url><loc>{url}</loc><lastmod>{date}</lastmod></url>\n</urlset>')
+            lastmod = min(date, datetime.date.today().isoformat())   # the issue's Shabbat may be in the future
+            sm = sm.replace('</urlset>', f'  <url><loc>{url}</loc><lastmod>{lastmod}</lastmod></url>\n</urlset>')
             open(sp, 'w', encoding='utf-8').write(sm)
+        tp = os.path.join(ROOT, 'sitemap.txt')
+        if os.path.exists(tp) and url not in open(tp, encoding='utf-8').read():
+            open(tp, 'a', encoding='utf-8').write(url + '\n')
     print(url)
 
 

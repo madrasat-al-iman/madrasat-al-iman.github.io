@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Sitemap: https://madrasat-al-iman.github.io/sitemap.xml
+Sitemap: https://madrasat-al-iman.github.io/sitemap.txt

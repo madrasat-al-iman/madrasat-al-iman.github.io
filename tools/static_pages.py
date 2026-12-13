@@ -13,6 +13,13 @@ DATA = os.path.join(ROOT, 'data')
 E = html.escape
 
 
+
+def write_sitemap_txt():
+    """sitemap.txt: the same addresses as sitemap.xml, one per line (a second sitemap for Search Console, 13.12.2026)."""
+    sm = open(os.path.join(ROOT, 'sitemap.xml'), encoding='utf-8').read()
+    with open(os.path.join(ROOT, 'sitemap.txt'), 'w', encoding='utf-8') as f:
+        f.write(''.join(u + '\n' for u in re.findall(r'<loc>([^<]+)</loc>', sm)))
+
 def site_url():
     try:
         return json.load(open(os.path.join(ROOT, 'site.json'), encoding='utf-8'))['url'].rstrip('/') + '/'
@@ -409,10 +416,11 @@ def build(sura_he, nakh_ar):
         f.write(''.join(f'  <url><loc>{site}{r}.html</loc><lastmod>{mods[r]}</lastmod></url>\n' for r, _ in pages))
         try:    # archived weekly newsletters (tools/newsletter_page.py)
             for n in json.load(open(os.path.join(ROOT, 'newsletter', 'index.json'), encoding='utf-8')):
-                f.write(f'  <url><loc>{site}{n["url"]}</loc><lastmod>{n["date"]}</lastmod></url>\n')
+                f.write(f'  <url><loc>{site}{n["url"]}</loc><lastmod>{min(n["date"], today)}</lastmod></url>\n')  # no future lastmod
         except (OSError, ValueError, KeyError):
             pass
         f.write('</urlset>\n')
+    write_sitemap_txt()
     with open(os.path.join(ROOT, 'robots.txt'), 'w', encoding='utf-8') as f:
-        f.write(f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\n')
+        f.write(f'User-agent: *\nAllow: /\nSitemap: {site}sitemap.xml\nSitemap: {site}sitemap.txt\n')
     return len(pages)
