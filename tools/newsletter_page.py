@@ -167,7 +167,8 @@ def main(src, date, title_he, title_ar):
 </body></html>
 """
     page = seo(langify(page), date, title_he, title_ar)
-    assert '@' not in re.sub(r'<style>.*?</style>', '', page, flags=re.S).replace('@context', ''), 'e-mail address left in page'
+    assert '@' not in re.sub(r'<style>.*?</style>|<script type="application/ld\+json">.*?</script>', '', page, flags=re.S), 'e-mail address left in page'
+    assert not re.search(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', page), 'e-mail address left in page'
     os.makedirs(os.path.join(ROOT, 'newsletter'), exist_ok=True)
     open(os.path.join(ROOT, route), 'w', encoding='utf-8').write(page)
 
