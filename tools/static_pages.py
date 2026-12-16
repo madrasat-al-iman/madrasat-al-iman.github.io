@@ -127,7 +127,7 @@ def _page(site, route, title, title_ar, desc, body, crumbs, seo, hef):
     org = {"@type": "Organization", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site,
            "logo": {"@type": "ImageObject", "url": f'{site}assets/logo-192.png', "width": 192, "height": 192}}
     ld = {"@context": "https://schema.org", "@graph": [
-        {"@type": "Article", "headline": f'{st} · {st_ar}'[:110], "inLanguage": ["he", "ar"], "url": url,
+        {"@type": "CollectionPage" if route.endswith('/index') else "Article", "headline": clip(f'{st} · {st_ar}', 110), "inLanguage": ["he", "ar"], "url": url,
          "description": desc, "isPartOf": {"@type": "WebSite", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site},
          "image": f'{site}assets/og-card.png', "dateModified": datetime.date.today().isoformat(),
          "author": org, "publisher": org, "mainEntityOfPage": {"@type": "WebPage", "@id": url}},
@@ -386,7 +386,7 @@ def build(sura_he, nakh_ar):
         he, ar = SECN[sec]
         route = f'{sec}/index'
         pages.append((route, page(site, route, he, ar, f'{dhe} · {dar}', f'<p><span class="l-he">{E(dhe)}.</span> <span class="l-ar" lang="ar">{E(dar)}.</span></p>\n' + body,
-                                  [home, (he, f'{site}{route}.html')], (f'{he} – מדרשת האמונה', f'{ar} – مدرسة الإيمان'))))
+                                  [home, (he, f'{site}{route}.html')], (he, ar))))
 
     today = datetime.date.today().isoformat()
     old_mod = {}

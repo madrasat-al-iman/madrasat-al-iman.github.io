@@ -99,7 +99,7 @@ def _clip(t, n=300):
 def seo(page, date, title_he, title_ar):
     """SEO for an archived newsletter page (Gemini SEO-002/TECH-002, 9.12.2026; idempotent): description cut at a word
     boundary without the interface lines, Article JSON-LD, og:image size and an <h1> (visually hidden: the e-mail has its own heading)."""
-    if 'name="nl-seo"' in page:
+    if 'name="nl-seo" content="2"' in page:
         return page
     site = site_url()
     url = f'{site}newsletter/{date}.html'
@@ -112,13 +112,22 @@ def seo(page, date, title_he, title_ar):
     desc = _clip(f'{title_ar} · {title_he} – النشرة الأسبوعية · הגיליון השבועי, {d}. {rest}', 300)
     org = {"@type": "Organization", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site,
            "logo": {"@type": "ImageObject", "url": f'{site}assets/logo-192.png', "width": 192, "height": 192}}
-    ld = {"@context": "https://schema.org", "@type": "Article", "headline": f'{title_ar} · {title_he}'[:110], "inLanguage": ["ar", "he"],
-          "datePublished": date, "url": url, "mainEntityOfPage": {"@type": "WebPage", "@id": url}, "description": desc,
-          "image": {"@type": "ImageObject", "url": f'{site}assets/og-card.png', "width": 1200, "height": 630}, "author": org, "publisher": org}
+    # v2 (SEO-005, 17.12.2026): @graph with a BreadcrumbList (home → archive → issue), headline cut at a word boundary
+    ld = {"@context": "https://schema.org", "@graph": [
+        {"@type": "Article", "headline": _clip(f'{title_ar} · {title_he}', 110), "inLanguage": ["ar", "he"],
+         "datePublished": date, "url": url, "mainEntityOfPage": {"@type": "WebPage", "@id": url}, "description": desc,
+         "image": {"@type": "ImageObject", "url": f'{site}assets/og-card.png', "width": 1200, "height": 630}, "author": org, "publisher": org},
+        {"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "مدرسة الإيمان · מדרשת האמונה", "item": site},
+            {"@type": "ListItem", "position": 2, "name": "النشرة الأسبوعية · הגיליון השבועי", "item": f'{site}#/news'},
+            {"@type": "ListItem", "position": 3, "name": f'{title_ar} · {title_he}', "item": url}]}]}
+    tag = f'<meta name="nl-seo" content="2"><script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>'
+    if 'name="nl-seo" content="1"' in page:   # pages from v1: only the JSON-LD changes
+        return re.sub(r'<meta name="nl-seo" content="1"><script type="application/ld\+json">.*?</script>', lambda m: tag, page, count=1, flags=re.S)
     page = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{E(desc)}">', page, count=1)
     page = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{E(desc)}">', page, count=1)
     page = page.replace('assets/og-card.png">', 'assets/og-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">', 1)
-    page = page.replace('</head>', f'<meta name="nl-seo" content="1"><script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n</head>', 1)
+    page = page.replace('</head>', tag + '\n</head>', 1)
     h1 = (f'<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">'
           f'<span lang="ar">{E(title_ar)}</span> · <span lang="he">{E(title_he)}</span> – {d}</h1>')
     page = re.sub(r'(<body[^>]*>)', r'\1\n' + h1.replace('\\', '\\\\'), page, count=1)

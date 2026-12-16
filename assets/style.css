@@ -326,6 +326,7 @@ details.refs-all > .fieldrow{padding:0 12px}
 .static details.src.fold{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0}
 
 /* saved for study */
+@media (pointer: coarse){.ib,.acts .ib{width:44px;height:44px;min-height:44px!important}}  /* UX-002 (17.12.2026): touch targets */
 .ib.sv.on{color:var(--gold)} .ib.sv.on svg path{fill:currentColor}
 .svcount{font-size:.85em;color:var(--gold)} .tabs a.on .svcount{color:inherit}
 .saved .card p{margin:.35em 0} .print-only{display:none}

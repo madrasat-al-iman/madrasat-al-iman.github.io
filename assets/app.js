@@ -109,7 +109,8 @@ function refAr(he) {
 /* cut at a word boundary */
 function clip(t, n) { t = t || ''; if (t.length <= n) return t; const c = t.slice(0, n); const i = c.lastIndexOf(' '); return (i > n * .6 ? c.slice(0, i) : c).replace(/[\s,.;:–-]+$/, '') + '…'; }
 const stripPar = s => (s || '').replace(/\s*\(.*\)/, '');
-function setTitle(t) { const site = flipT('מדרשת האמונה · مدرسة الإيمان'); t = t ? flipT(t) : ''; document.title = (t ? t + ' · ' : '') + site; const a = $('#announce'); if (a) a.textContent = t || site; }
+const HOME_TITLE = document.title;   /* SEO-004: the longer home-page title from index.html */
+function setTitle(t) { const site = flipT('מדרשת האמונה · مدرسة الإيمان'); t = t ? flipT(t) : ''; document.title = t ? t + ' · ' + site : HOME_TITLE; const a = $('#announce'); if (a) a.textContent = t || site; }
 function focusMain() { const h = $('#app h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
 function markTab(t) {
   $$('#tabs a').forEach(a => { const on = a.dataset.tab === t; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
@@ -119,7 +120,24 @@ function markTab(t) {
 const setMore = open => { $('#more').classList.toggle('open', open); $('#moreBtn').setAttribute('aria-expanded', open ? 'true' : 'false'); };
 $('#moreBtn').onclick = e => { e.stopPropagation(); setMore(!$('#more').classList.contains('open')); };
 document.addEventListener('click', () => setMore(false));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { setMore(false); if (!$('#modal').hidden) closeModal(); } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { setMore(false); if (!$('#modal').hidden) closeModal(); return; }
+  /* UX-002 (17.12.2026): Tab stays inside an open modal, and "/" focuses the search box outside text fields */
+  if (e.key === 'Tab' && !$('#modal').hidden) {
+    const f = $$('#modal a[href], #modal button:not([disabled]), #modal input, #modal select, #modal textarea, #modal [tabindex]:not([tabindex="-1"])').filter(x => x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (!$('#modal').contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    return;
+  }
+  if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#modal').hidden) {
+    const t = e.target, tag = (t.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable) return;
+    const q = $('#q'); if (q) { e.preventDefault(); q.focus(); q.select(); }
+  }
+});
 
 /* ---------- settings ---------- */
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('mh_' + k)) ?? d; } catch { return d; } },
