@@ -160,6 +160,21 @@ def hanukkah_dates():
     return out
 
 
+def tevet10_dates():
+    """[[day, day], ...] of the fast of 10 Tevet (moved to Sunday when it would fall on Shabbat – it never does in the fixed calendar),
+    this Hebrew year and the next three"""
+    try:
+        from pyluach import dates
+    except ImportError:
+        return []
+    y = dates.HebrewDate.today().year
+    out = []
+    for hy in range(y, y + 4):
+        d = dates.HebrewDate(hy, 10, 10).to_pydate().isoformat()
+        out.append([d, d])
+    return out
+
+
 # 27 Rajab (al-Isra wal-Mi'raj, by the common tradition), Umm al-Qura calendar; the actual date depends on the
 # sighting of the moon, so the site says "approximately". Computed with hijri-converter (13.12.2026) for 1448–1452 AH.
 ISRA_DATES = ['2027-01-05', '2027-12-25', '2028-12-14', '2029-12-03', '2030-11-23']
@@ -573,7 +588,7 @@ def main(fa, fb, fc):
     dump('appendices.json', app)
 
     used_dt.add('saadia')
-    meta = {'built': datetime.date.today().isoformat(), 'weekly': parsha_weeks(parashot), 'hanukkah': hanukkah_dates(), 'isra': isra_dates(), 'dating': {k: v for k, v in DT.items() if k in used_dt},
+    meta = {'built': datetime.date.today().isoformat(), 'weekly': parsha_weeks(parashot), 'hanukkah': hanukkah_dates(), 'isra': isra_dates(), 'tevet10': tevet10_dates(), 'dating': {k: v for k, v in DT.items() if k in used_dt},
             'parashot': plist, 'nakh': nak_list, 'suras': sura_list, 'hadith': coll_list, 'themes': themes,
             'counts': {'torahParallels': sum(len(v) for v in tpar.values()), 'nakhParallels': sum(len(v) for v in nbooks.values()),
                        'quranParallels': sum(len(v) for v in vpar.values()), 'topics': len(ctopics),
