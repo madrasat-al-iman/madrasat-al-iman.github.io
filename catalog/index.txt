@@ -2,7 +2,7 @@
 
 # קבצים:
 - topics.txt (242 שורות)
-- appendices.txt (252 שורות)
+- appendices.txt (261 שורות)
 - quran.txt (4397 שורות)
 - torah1.txt (604 שורות)
 - torah2.txt (611 שורות)
