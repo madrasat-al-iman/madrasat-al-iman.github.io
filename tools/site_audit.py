@@ -90,7 +90,7 @@ def main():
             except Exception as e: issues["JSON-LD לא תקין"].append(f"{rel}: {e}")
             # local addresses in JSON-LD (image, logo) must exist on disk (TECH-003, Gemini 20.12.2026)
             for u in re.findall(r'"(?:url|contentUrl)": "(' + re.escape(BASE) + r'[^"#]+\.(?:png|jpe?g|svg|webp|ico))"', blob):
-                if not os.path.exists(os.path.join(root, unquote(u[len(BASE):])))):
+                if not os.path.exists(os.path.join(root, unquote(u[len(BASE):]))):
                     issues["כתובת תמונה ב-JSON-LD שאין לה קובץ"].append(f"{rel} → {u}")
         if p.size > 300_000: issues["עמוד מעל 300KB"].append(f"{rel} ({p.size // 1024}KB)")
 
