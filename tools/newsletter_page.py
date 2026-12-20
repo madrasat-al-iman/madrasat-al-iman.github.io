@@ -99,7 +99,7 @@ def _clip(t, n=300):
 def seo(page, date, title_he, title_ar):
     """SEO for an archived newsletter page (Gemini SEO-002/TECH-002, 9.12.2026; idempotent): description cut at a word
     boundary without the interface lines, Article JSON-LD, og:image size and an <h1> (visually hidden: the e-mail has its own heading)."""
-    if 'name="nl-seo" content="2"' in page:
+    if 'name="nl-seo" content="3"' in page:
         return page
     site = site_url()
     url = f'{site}newsletter/{date}.html'
@@ -119,11 +119,12 @@ def seo(page, date, title_he, title_ar):
          "image": {"@type": "ImageObject", "url": f'{site}assets/og-card.png', "width": 1200, "height": 630}, "author": org, "publisher": org},
         {"@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "مدرسة الإيمان · מדרשת האמונה", "item": site},
-            {"@type": "ListItem", "position": 2, "name": "النشرة الأسبوعية · הגיליון השבועי", "item": f'{site}#/news'},
+            {"@type": "ListItem", "position": 2, "name": "النشرة الأسبوعية · הגיליון השבועי", "item": f'{site}newsletter/index.html'},
             {"@type": "ListItem", "position": 3, "name": f'{title_ar} · {title_he}', "item": url}]}]}
-    tag = f'<meta name="nl-seo" content="2"><script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>'
-    if 'name="nl-seo" content="1"' in page:   # pages from v1: only the JSON-LD changes
-        return re.sub(r'<meta name="nl-seo" content="1"><script type="application/ld\+json">.*?</script>', lambda m: tag, page, count=1, flags=re.S)
+    # v3 (TECH-004, 21.12.2026): breadcrumb item 2 is the static archive newsletter/index.html
+    tag = f'<meta name="nl-seo" content="3"><script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>'
+    if re.search(r'name="nl-seo" content="[12]"', page):   # pages from v1/v2: only the JSON-LD changes
+        return re.sub(r'<meta name="nl-seo" content="[12]"><script type="application/ld\+json">.*?</script>', lambda m: tag, page, count=1, flags=re.S)
     page = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{E(desc)}">', page, count=1)
     page = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{E(desc)}">', page, count=1)
     page = page.replace('assets/og-card.png">', 'assets/og-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">', 1)

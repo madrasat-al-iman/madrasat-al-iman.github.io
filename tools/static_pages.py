@@ -242,7 +242,7 @@ def build(sura_he, nakh_ar):
             b = ' '.join((x.get('ref') or '').replace(',', ' ').split()[:2])
             if b and not re.search(r'[A-Za-z\d]', b): cnt[b] = cnt.get(b, 0) + 1
         books = sorted(cnt, key=lambda b: -cnt[b])
-        main = ('; מקבילות עיקריות: ' + ' · '.join(books[:3])) if books else ''
+        main = ('. מקבילות עיקריות: ' + ' · '.join(books[:3])) if books else ''
         desc = f"סורה {s['n']} ({he_name}) בערבית ובתרגום עברי, עם {s['parallels']} מקבילות מן המקרא ומספרות חז״ל{main} · سورة {d['name']} مع التوازيات من المقرا وأدب الحكماء"
         route = f"a/{s['n']}"
         pages.append((route, page(site, route, f"סורה {s['n']}: {he_name}", f"سورة {d['name']}", desc, '\n'.join(body),
@@ -385,6 +385,19 @@ def build(sura_he, nakh_ar):
         body, cnt, dhe, dar = LST[sec]
         he, ar = SECN[sec]
         route = f'{sec}/index'
+        pages.append((route, page(site, route, he, ar, f'{dhe} · {dar}', f'<p><span class="l-he">{E(dhe)}.</span> <span class="l-ar" lang="ar">{E(dar)}.</span></p>\n' + body,
+                                  [home, (he, f'{site}{route}.html')], (he, ar))))
+
+    # newsletter archive as a static section page (TECH-004, Gemini 20.12.2026): crawlers ignore #/news
+    try:
+        nl = sorted(json.load(open(os.path.join(ROOT, 'newsletter', 'index.json'), encoding='utf-8')), key=lambda n: n['date'], reverse=True)
+    except (OSError, ValueError):
+        nl = []
+    if nl:
+        he, ar = 'הגיליון השבועי', 'النشرة الأسبوعية'
+        dhe, dar = f'ארכיון הגיליון השבועי – {len(nl)} גיליונות', f'أرشيف النشرة الأسبوعية – {len(nl)} عددًا'
+        body = '<ul class="rel">' + ''.join(li(os.path.basename(n['url']), f"{'.'.join(reversed(n['date'].split('-')))} · {n.get('title') or ''}", n.get('titleAr') or '') for n in nl) + '</ul>'
+        route = 'newsletter/index'
         pages.append((route, page(site, route, he, ar, f'{dhe} · {dar}', f'<p><span class="l-he">{E(dhe)}.</span> <span class="l-ar" lang="ar">{E(dar)}.</span></p>\n' + body,
                                   [home, (he, f'{site}{route}.html')], (he, ar))))
 
