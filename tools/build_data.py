@@ -229,7 +229,11 @@ def share_pages(*_):
          "description": "מאגר דו־לשוני של מקבילות בין התורה, הנביאים והכתובים, חז״ל, הקוראן והחדית׳ · قاعدة بيانات ثنائية اللغة للتوازيات بين التوراة والأنبياء والكتب والحكماء والقرآن والحديث",
          "publisher": {"@id": site + "#org"}},
         {"@type": "Organization", "@id": site + "#org", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site,
-         "logo": site + "assets/icon-512.png"}]}
+         "logo": {"@type": "ImageObject", "url": site + "assets/icon-512.png", "width": 512, "height": 512},
+         "email": "madrasataliman@gmail.com",     # public site address (SEO-006, Gemini 21.12.2026)
+         "sameAs": ["https://www.facebook.com/profile.php?id=61596889471323", "https://www.instagram.com/madrasataliman/",
+                    "https://x.com/madrasataliman", "https://t.me/madrasat_al_iman",
+                    "https://whatsapp.com/channel/0029VbDmLGZLdQeVpyVroX2V", "https://github.com/madrasat-al-iman"]}]}
     h = re.sub(r'(<script type="application/ld\+json" id="ld-site">).*?(</script>)',
                lambda m: m.group(1) + json.dumps(ld, ensure_ascii=False) + m.group(2), h, flags=re.S)
     open(p, 'w', encoding='utf-8').write(h)

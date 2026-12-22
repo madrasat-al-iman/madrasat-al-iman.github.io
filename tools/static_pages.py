@@ -111,6 +111,15 @@ def fold(body):
     return body.replace('</section>', '</div></details>')
 
 
+SEC_AR = {'נושאים לעיון': 'موضوعات للتأمل', 'הקוראן ותפסיר עם הספר': 'القرآن وتفسير أهل الكتاب', 'התורה ופירוש האסלאם': 'التوراة وتفسير الإسلام',
+          'נביאים וכתובים': 'الأنبياء والكتب', 'חדית׳': 'الحديث', 'נספחים': 'ملاحق', 'הגיליון השבועי': 'النشرة الأسبوعية'}
+
+
+def ar_issues(n):
+    """Arabic count of newsletter issues: 3–10 take the plural (SEO-007, Gemini 21.12.2026)."""
+    return {1: 'عدد واحد', 2: 'عددان'}.get(n) or (f'{n} أعداد' if 3 <= n <= 10 else f'{n} عددًا')
+
+
 def page(site, route, title, title_ar, desc, body, crumbs, seo=None):
     hef = route.startswith(('b/', 'n/'))
     body = fold(body)
@@ -123,16 +132,23 @@ def _page(site, route, title, title_ar, desc, body, crumbs, seo, hef):
     st, st_ar = seo or (title, title_ar)
     url = f'{site}{route}.html'
     app_url = f'{site}#/{route[:-6] if route.endswith("/index") else route}'
+    if route == 'newsletter/index':
+        app_url = f'{site}#/news'      # the app's archive route (SEO-008, Gemini 21.12.2026)
+    coll = route.endswith('/index')
+    bi = lambda he, ar: (f'{he} · {ar}' if hef else f'{ar} · {he}') if ar else he
+    # bilingual BreadcrumbList names (SEO-007, Gemini 21.12.2026)
+    ld_crumbs = [(n if k == 0 else bi(n, SEC_AR.get(n) or (title_ar if k == len(crumbs) - 1 else '')), u) for k, (n, u) in enumerate(crumbs)]
+    img = {"@type": "ImageObject", "url": f'{site}assets/og-card.png', "width": 1200, "height": 630}
     desc = clip(desc, 300)          # meta/og/JSON-LD description up to 300 characters, cut at a word boundary (TECH-002, 9.12.2026)
     org = {"@type": "Organization", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site,
            "logo": {"@type": "ImageObject", "url": f'{site}assets/logo-192.png', "width": 192, "height": 192}}
     ld = {"@context": "https://schema.org", "@graph": [
-        {"@type": "CollectionPage" if route.endswith('/index') else "Article", "headline": clip(f'{st} · {st_ar}', 110), "inLanguage": ["he", "ar"], "url": url,
+        {"@type": "CollectionPage" if coll else "Article", ("name" if coll else "headline"): clip(f'{st} · {st_ar}', 110), "inLanguage": ["he", "ar"], "url": url,
          "description": desc, "isPartOf": {"@type": "WebSite", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site},
-         "image": f'{site}assets/og-card.png', "dateModified": datetime.date.today().isoformat(),
+         "image": img, "dateModified": datetime.date.today().isoformat(),
          "author": org, "publisher": org, "mainEntityOfPage": {"@type": "WebPage", "@id": url}},
         {"@type": "BreadcrumbList", "itemListElement": [
-            {"@type": "ListItem", "position": k + 1, "name": n, "item": u} for k, (n, u) in enumerate(crumbs)]}]}
+            {"@type": "ListItem", "position": k + 1, "name": n, "item": u} for k, (n, u) in enumerate(ld_crumbs)]}]}
     depth = route.count('/')
     up = '../' * depth
     return f"""<!DOCTYPE html>
@@ -140,9 +156,9 @@ def _page(site, route, title, title_ar, desc, body, crumbs, seo, hef):
 <title>{(E(st) + " · " + E(st_ar)) if hef else (E(st_ar) + " · " + E(st))} | מדרשת האמונה · مدرسة الإيمان</title>
 <meta name="description" content="{E(desc)}">
 <link rel="canonical" href="{url}">
-<meta property="og:type" content="article"><meta property="og:site_name" content="מדרשת האמונה · مدرسة الإيمان">
+<meta property="og:type" content="{'website' if coll else 'article'}"><meta property="og:site_name" content="מדרשת האמונה · مدرسة الإيمان">
 <meta property="og:title" content="{(E(st) + " · " + E(st_ar)) if hef else (E(st_ar) + " · " + E(st))}"><meta property="og:description" content="{E(desc)}">
-<meta property="og:url" content="{url}"><meta property="og:image" content="{site}assets/og-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="{url}"><meta property="og:image" content="{site}assets/og-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="מדרשת האמונה · مدرسة الإيمان">
 <meta property="og:locale" content="he_IL"><meta property="og:locale:alternate" content="ar_AR"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{up}favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="192x192" href="{up}assets/icon-192.png"><link rel="apple-touch-icon" href="{up}assets/apple-touch-icon.png">
 <link rel="stylesheet" href="{up}assets/fonts.css"><link rel="stylesheet" href="{up}assets/style.css">
@@ -356,6 +372,16 @@ def build(sura_he, nakh_ar):
     pager('b', [str(p['i']) for p in par], [f"פרשת {p['name']}" for p in par])
     pager('a', [str(x['n']) for x in meta['suras']], [f"סורה {x['n']}: {sura_he[x['n']]}" for x in meta['suras']])
     pager('n', [str(k) for k, _ in enumerate(meta['nakh'], 1)], [b['book'] for b in meta['nakh']])
+    # prev/next also in topics, hadith collections and appendices (SEO-008, Gemini 21.12.2026)
+    have = {r for r, _ in pages}
+    tps = [t for t in J('themes.json')['topics'] if f"c/{t['code']}" in have]
+    gord = list(dict.fromkeys(t.get('group') or '' for t in tps))
+    tps.sort(key=lambda t: gord.index(t.get('group') or ''))
+    pager('c', [t['code'] for t in tps], [f"{t['code']} · {t['title']}" for t in tps])
+    hs = [c for c in meta.get('hadith', []) if c.get('translated') and f"h/{c['i']}" in have]
+    pager('h', [str(c['i']) for c in hs], [COLL_FULL.get(c['collection'], (c['collection'], ''))[0] for c in hs])
+    xs = [k for k in apx if f'x/{k}' in have]
+    pager('x', xs, [apx[k]['title'] for k in xs])
     li = lambda href, he, ar: f'<li><a href="{E(href)}"><span class="l-he">{E(he)}</span> <span class="l-ar" lang="ar">{E(ar)}</span></a></li>'
     topics = J('themes.json')['topics']
     groups = {}
@@ -395,7 +421,7 @@ def build(sura_he, nakh_ar):
         nl = []
     if nl:
         he, ar = 'הגיליון השבועי', 'النشرة الأسبوعية'
-        dhe, dar = f'ארכיון הגיליון השבועי – {len(nl)} גיליונות', f'أرشيف النشرة الأسبوعية – {len(nl)} عددًا'
+        dhe, dar = f'ארכיון הגיליון השבועי – {len(nl)} גיליונות', f'أرشيف النشرة الأسبوعية – {ar_issues(len(nl))}'
         body = '<ul class="rel">' + ''.join(li(os.path.basename(n['url']), f"{'.'.join(reversed(n['date'].split('-')))} · {n.get('title') or ''}", n.get('titleAr') or '') for n in nl) + '</ul>'
         route = 'newsletter/index'
         pages.append((route, page(site, route, he, ar, f'{dhe} · {dar}', f'<p><span class="l-he">{E(dhe)}.</span> <span class="l-ar" lang="ar">{E(dar)}.</span></p>\n' + body,
