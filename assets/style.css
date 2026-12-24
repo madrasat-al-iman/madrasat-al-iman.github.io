@@ -7,6 +7,10 @@
 body.darkmode{ --bg:#16140f; --paper:#1f1c16; --ink:#ece4d2; --muted:#b4a78e; --line:#3a3326; --card:#26221a; --chip:#2e281d; --hl:#5a4a12; --navy:#9fb7d8; --gold:#d6b46a; --green:#8fc59b; --on-navy:#111}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
+#fontUp:disabled,#fontDown:disabled{opacity:.4;cursor:default}
+/* UX-003 (25.12.2026): anchors land below the sticky header and section bar */
+#app [id]{scroll-margin-top:calc(var(--toph,62px) + 56px)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);line-height:1.6}
 a{color:var(--navy)}
 button{font-family:var(--ui);cursor:pointer}

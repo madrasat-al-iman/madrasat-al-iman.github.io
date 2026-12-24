@@ -45,7 +45,10 @@ function gem(n) {
   return s + tens[Math.floor(n / 10)] + ones[n % 10];
 }
 const arNum = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1800); }
+let TOAST_T = 0;   // UX-004: a new message restarts the timer
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(TOAST_T); TOAST_T = setTimeout(() => t.classList.remove('on'), 1800); }
+/* UX-003 (25.12.2026): no smooth scrolling when the reader asks for reduced motion */
+const SMOOTH = () => (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth';
 function copy(text) { navigator.clipboard.writeText(text).then(() => toast('הועתק · تم النسخ'), () => toast('ההעתקה נכשלה · فشل النسخ')); }
 const QREF = /(?<![\d:.])(\d{1,3}):(\d{1,3})(?:\s*[–-]\s*(\d{1,3}))?(?![\d:])/g;
 function quranRefs(s) {
@@ -114,14 +117,14 @@ function setTitle(t) { const site = flipT('מדרשת האמונה · مدرسة
 function focusMain() { const h = $('#app h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
 function markTab(t) {
   $$('#tabs a').forEach(a => { const on = a.dataset.tab === t; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  $('#moreBtn').classList.toggle('on', ['n', 'x', 'h', 'saved'].includes(t));
+  $('#moreBtn').classList.toggle('on', ['n', 'x', 'h', 'saved', 'contact', 'guest'].includes(t));
   setMore(false);
 }
 const setMore = open => { $('#more').classList.toggle('open', open); $('#moreBtn').setAttribute('aria-expanded', open ? 'true' : 'false'); };
 $('#moreBtn').onclick = e => { e.stopPropagation(); setMore(!$('#more').classList.contains('open')); };
 document.addEventListener('click', () => setMore(false));
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { setMore(false); if (!$('#modal').hidden) closeModal(); return; }
+  if (e.key === 'Escape') { const wasOpen = $('#more').classList.contains('open'); setMore(false); if (!$('#modal').hidden) closeModal(); else if (wasOpen) $('#moreBtn').focus(); return; }   // UX-004: focus back to the menu button
   /* UX-002 (17.12.2026): Tab stays inside an open modal, and "/" focuses the search box outside text fields */
   if (e.key === 'Tab' && !$('#modal').hidden) {
     const f = $$('#modal a[href], #modal button:not([disabled]), #modal input, #modal select, #modal textarea, #modal [tabindex]:not([tabindex="-1"])').filter(x => x.offsetParent !== null);
@@ -142,7 +145,7 @@ document.addEventListener('keydown', e => {
 /* ---------- settings ---------- */
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('mh_' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('mh_' + k, JSON.stringify(v)); } catch { } } };
-let LANG = store.get('lang', 'both'), FS = store.get('fs', 1), DARK = store.get('dark', false);
+let LANG = store.get('lang', 'both'), FS = store.get('fs', 1), DARK = store.get('dark', !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));   // UX-005: the system setting until the reader chooses
 function applySettings() {
   document.body.classList.toggle('lang-he', LANG === 'he');
   document.body.classList.toggle('lang-ar', LANG === 'ar');
@@ -151,10 +154,12 @@ function applySettings() {
   $$('.seg button').forEach(b => { b.classList.toggle('on', b.dataset.lang === LANG); b.setAttribute('aria-pressed', b.dataset.lang === LANG ? 'true' : 'false'); });
   document.documentElement.lang = LANG === 'ar' ? 'ar' : 'he';
   $('#dark').setAttribute('aria-pressed', DARK ? 'true' : 'false');
+  $('#fontUp').disabled = FS >= 1.6; $('#fontDown').disabled = FS <= .8;   // UX-005
 }
+const fsSay = () => { const a = $('#announce'); if (a) a.textContent = 'גודל הגופן ' + Math.round(FS * 100) + '% · حجم الخط ' + Math.round(FS * 100) + '٪'; };
 $$('.seg button').forEach(b => b.onclick = () => { LANG = b.dataset.lang; store.set('lang', LANG); applySettings(); });
-$('#fontUp').onclick = () => { FS = Math.min(1.6, +(FS + .1).toFixed(2)); store.set('fs', FS); applySettings(); };
-$('#fontDown').onclick = () => { FS = Math.max(.8, +(FS - .1).toFixed(2)); store.set('fs', FS); applySettings(); };
+$('#fontUp').onclick = () => { FS = Math.min(1.6, +(FS + .1).toFixed(2)); store.set('fs', FS); applySettings(); fsSay(); };
+$('#fontDown').onclick = () => { FS = Math.max(.8, +(FS - .1).toFixed(2)); store.set('fs', FS); applySettings(); fsSay(); };
 $('#dark').onclick = () => { DARK = !DARK; store.set('dark', DARK); applySettings(); };
 $('#searchForm').onsubmit = e => { e.preventDefault(); const q = $('#q').value.trim(); if (q) location.hash = '#/search/' + encodeURIComponent(q); };
 let MODAL_FROM = null;   // UX-001 (Gemini, 9.12): focus returns to the opener when the dialog closes
@@ -343,7 +348,7 @@ function reveal(el) { for (let d = el && el.closest('details'); d; d = d.parentE
 document.addEventListener('click', e => {
   if (e.target.closest('summary button')) e.preventDefault();   /* copy/link buttons in a card header must not fold it */
   const g = e.target.closest('[data-goto]');
-  if (g) { e.preventDefault(); const el = document.getElementById(g.dataset.goto); if (el) { reveal(el); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2500); } return; }
+  if (g) { e.preventDefault(); const el = document.getElementById(g.dataset.goto); if (el) { reveal(el); el.scrollIntoView({ behavior: SMOOTH(), block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2500); } return; }
   const fa = e.target.closest('[data-foldall]');
   if (fa) { const ds = $$('.page details:not(.more)'); const open = !ds.every(d => d.open); ds.forEach(d => d.open = open);
     $$('[data-foldall]').forEach(b => { b.innerHTML = open ? FOLD_CLOSE() : FOLD_OPEN(); const t = open ? ['סגור הכל', 'أغلق الكل'] : ['פתח הכל', 'افتح الكل']; b.title = `${t[1]} · ${t[0]}`; b.setAttribute('aria-label', b.title); }); }
@@ -545,13 +550,13 @@ function buildNav(page, defs, unitSel, unitLbl) {
   nav.innerHTML = `<span class="nt">${L('מפת העמוד', 'خريطة الصفحة')}:</span>${links.join('')}<select class="units" aria-label="קפיצה · انتقال"><option value="">${units.length > 1 ? `קפיצה ל${unitLabel[0]}… · انتقال إلى ${unitLabel[1]}…` : 'קפיצה ל… · انتقال إلى…'}</option>
     <optgroup label="חלקי העמוד · أقسام الصفحة">${secs.map(([id, he, ar]) => `<option value="${id}">${he} · ${ar}</option>`).join('')}</optgroup>
     ${units.length > 1 ? `<optgroup label="${unitLabel[0]} · ${unitLabel[1]}">${units.map(u => `<option value="${u.id}">${esc(u.dataset.unit)}${u.dataset.unitAr ? ' · ' + esc(u.dataset.unitAr) : ''}</option>`).join('')}</optgroup>` : ''}</select>`;
-  nav.onclick = e => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); const el = document.getElementById(a.dataset.go); reveal(el); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
-  nav.onchange = e => { if (e.target.matches('select.units') && e.target.value) { const el = document.getElementById(e.target.value); reveal(el); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); e.target.value = ''; }
+  nav.onclick = e => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); const el = document.getElementById(a.dataset.go); reveal(el); el?.scrollIntoView({ behavior: SMOOTH(), block: 'start' }); } };
+  nav.onchange = e => { if (e.target.matches('select.units') && e.target.value) { const el = document.getElementById(e.target.value); reveal(el); el?.scrollIntoView({ behavior: SMOOTH(), block: 'start' }); e.target.value = ''; }
     if (e.target.dataset.layer) page.classList.toggle('hide-' + e.target.dataset.layer, !e.target.checked); };
 }
 /* Arabic translation on the Torah pages: Van Dyck (default) or Saadia Gaon's Tafsir */
 async function setArTr(i, m) {
-  $$('.trsw [data-artr]').forEach(b => b.classList.toggle('on', b.dataset.artr === m));
+  $$('.trsw [data-artr]').forEach(b => { b.classList.toggle('on', b.dataset.artr === m); b.setAttribute('aria-pressed', String(b.dataset.artr === m)); });
   const note = $('.trnote'); if (note) note.hidden = m !== 'sa';
   let S = null;
   if (m === 'sa') S = await J(`saadia/${pad(i, 2)}.json`).catch(() => null);
@@ -634,7 +639,7 @@ function quranSide(cur) {
 /* Hebrew translation on the sura pages: Darussalam (default), ours, or Reckendorf 1857 */
 async function setHeTr(su, m) {
   if (!['dh', 'mh', 'rk'].includes(m)) m = 'dh';
-  $$('.trsw [data-hetr]').forEach(b => b.classList.toggle('on', b.dataset.hetr === m));
+  $$('.trsw [data-hetr]').forEach(b => { b.classList.toggle('on', b.dataset.hetr === m); b.setAttribute('aria-pressed', String(b.dataset.hetr === m)); });
   $$('.trnote[data-for]').forEach(n => { n.hidden = n.dataset.for !== m; });
   const R = m === 'rk' ? await J(`reck/${pad(su, 3)}.json`).catch(() => null) : null;
   const D = m === 'dh' ? await J(`dar/${pad(su, 3)}.json`).catch(() => null) : null;
@@ -863,14 +868,14 @@ async function viewThemes(code, anchor) {
   const starters = STARTERS.map(c => d.topics.find(t => t.code === c)).filter(Boolean);
   app.innerHTML = `<div class="page"><h1>${L('נושאים לעיון', 'موضوعات للتأمل')}</h1>
     <div class="starters"><h2>${L('מומלצים למפגש ראשון', 'مقترحة للقاء الأول')}</h2><div class="grid-cards">${starters.map(t => `<a class="bigcard" href="#/c/${t.code}"><h3>${L(esc(t.title), esc(t.titleAr || ''))}</h3><div class="muted small">${L(`${t.nsources} מקורות · ${esc(t.group || '')}`, `${arNum(t.nsources)} مصدرًا · ${esc(GROUP_AR[t.group] || '')}`)}</div></a>`).join('')}</div></div>
-    <div class="gchips" role="group" aria-label="קבוצות · المجموعات"><button type="button" class="on" data-g="">${L(`הכל (${d.topics.length})`, `الكل (${arNum(d.topics.length)})`)}</button>${groups.map(g => `<button type="button" data-g="${esc(g)}">${L(`${esc(g)} (${gcount[g]})`, `${esc(GROUP_AR[g] || g)} (${arNum(gcount[g])})`)}</button>`).join('')}</div>
+    <div class="gchips" role="group" aria-label="קבוצות · المجموعات"><button type="button" class="on" aria-pressed="true" data-g="">${L(`הכל (${d.topics.length})`, `الكل (${arNum(d.topics.length)})`)}</button>${groups.map(g => `<button type="button" aria-pressed="false" data-g="${esc(g)}">${L(`${esc(g)} (${gcount[g]})`, `${esc(GROUP_AR[g] || g)} (${arNum(gcount[g])})`)}</button>`).join('')}</div>
     <div class="filter"><input id="tf" type="search" placeholder="סינון לפי מילה · تصفية بكلمة" aria-label="סינון · تصفية"><span class="muted small" id="tc"></span></div>
     <div id="tl">${d.topics.map(t => `<a class="tl-row" href="#/c/${t.code}" data-g="${esc(t.group || '')}" data-f="${esc(norm([t.code, t.title, t.titleAr, t.summary, t.summaryAr].join(' ')))}">
       <span class="tt">${L(esc(t.title), esc(t.titleAr || ''))}</span><span class="meta"><span>${tr(t.group, GROUP_AR) || ''}</span><span>${L(`${t.nsources} מקורות`, `${arNum(t.nsources)} مصدرًا`)}</span><span>${esc(t.code)}</span></span>
       <span class="sm ar l-ar" lang="ar">${esc(clip(t.summaryAr, 170))}</span><span class="sm l-he">${esc(clip(t.summary, 170))}</span></a>`).join('')}</div></div>`;
   let G = '';
   const f = () => { const q = norm($('#tf').value); let n = 0; $$('#tl a').forEach(a => { const ok = a.dataset.f.includes(q) && (!G || a.dataset.g === G); a.style.display = ok ? '' : 'none'; n += ok; }); $('#tc').innerHTML = L(`${n} נושאים`, `${arNum(n)} موضوعًا`); };
-  $('.gchips').onclick = e => { const b = e.target.closest('button'); if (!b) return; G = b.dataset.g; $$('.gchips button').forEach(x => x.classList.toggle('on', x === b)); f(); };
+  $('.gchips').onclick = e => { const b = e.target.closest('button'); if (!b) return; G = b.dataset.g; $$('.gchips button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); f(); };
   $('#tf').oninput = f; f();
 }
 
@@ -997,10 +1002,10 @@ async function viewSearch(q) {
       ${qv === null ? `<p class="muted">${L('מחפש גם בפסוקי הקוראן…', 'جارٍ البحث في آيات القرآن أيضًا…')}</p>` : ''}
       ${qv && !res.length && !qv.length ? `<p>${L('לא נמצאו תוצאות. נסו מילה אחרת, בלי ניקוד.', 'لم يُعثر على نتائج. جرّبوا كلمة أخرى دون تشكيل.')}</p>` : ''}`;
   };
-  const chips = qv => `<div class="gchips" role="group" aria-label="סינון תוצאות · تصفية النتائج"><button type="button" class="${only ? '' : 'on'}" data-k="">${L(`הכל (${res.length + (qv ? qv.length : 0)})`, `الكل (${arNum(res.length + (qv ? qv.length : 0))})`)}</button>${kinds.map(k => `<button type="button" data-k="${k}" class="${only === k ? 'on' : ''}">${L(`${KIND[k][0]} (${byKind[k].length})`, `${KIND[k][1]} (${arNum(byKind[k].length)})`)}</button>`).join('')}${qv && qv.length ? `<button type="button" data-k="q" class="${only === 'q' ? 'on' : ''}">${L(`פסוקי קוראן (${qv.length})`, `آيات قرآنية (${arNum(qv.length)})`)}</button>` : ''}</div>`;
+  const chips = qv => `<div class="gchips" role="group" aria-label="סינון תוצאות · تصفية النتائج"><button type="button" class="${only ? '' : 'on'}" aria-pressed="${!only}" data-k="">${L(`הכל (${res.length + (qv ? qv.length : 0)})`, `الكل (${arNum(res.length + (qv ? qv.length : 0))})`)}</button>${kinds.map(k => `<button type="button" data-k="${k}" class="${only === k ? 'on' : ''}" aria-pressed="${only === k}">${L(`${KIND[k][0]} (${byKind[k].length})`, `${KIND[k][1]} (${arNum(byKind[k].length)})`)}</button>`).join('')}${qv && qv.length ? `<button type="button" data-k="q" class="${only === 'q' ? 'on' : ''}" aria-pressed="${only === 'q'}">${L(`פסוקי קוראן (${qv.length})`, `آيات قرآنية (${arNum(qv.length)})`)}</button>` : ''}</div>`;
   const paint = qv => {
     $('.page', app).innerHTML = `<h1>${L('חיפוש', 'بحث')}: ${esc(q)}</h1>${chips(qv)}<div id="sres"></div>`;
-    $('.gchips', app).onclick = e => { const b = e.target.closest('button'); if (!b) return; only = b.dataset.k; $$('.gchips button', app).forEach(x => x.classList.toggle('on', x === b)); draw(qv); };
+    $('.gchips', app).onclick = e => { const b = e.target.closest('button'); if (!b) return; only = b.dataset.k; $$('.gchips button', app).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); draw(qv); };
     draw(qv);
   };
   paint(null);                                   // the large Quran index is fetched after the first results are on screen
