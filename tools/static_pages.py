@@ -7,6 +7,7 @@ interactive page inside the site. Also writes sitemap.xml and robots.txt.
 The public address of the site is read from site.json at the repository root ({"url": "https://…/"}).
 """
 import os, re, json, html, datetime
+import og_cards
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'data')
@@ -120,8 +121,13 @@ def ar_issues(n):
     return {1: 'عدد واحد', 2: 'عددان'}.get(n) or (f'{n} أعداد' if 3 <= n <= 10 else f'{n} عددًا')
 
 
+OG_REQ = []   # og cards per content page (VIS-A item 3, 24.12.2026; tools/og_cards.py)
+
+
 def page(site, route, title, title_ar, desc, body, crumbs, seo=None):
     hef = route.startswith(('b/', 'n/'))
+    if og_cards.wanted(route):
+        OG_REQ.append((route, title, title_ar, hef))
     body = fold(body)
     html = _page(site, route, title, title_ar, desc, body, crumbs, seo, hef)
     return html if hef else ar_first(html)
@@ -138,7 +144,8 @@ def _page(site, route, title, title_ar, desc, body, crumbs, seo, hef):
     bi = lambda he, ar: (f'{he} · {ar}' if hef else f'{ar} · {he}') if ar else he
     # bilingual BreadcrumbList names (SEO-007, Gemini 21.12.2026)
     ld_crumbs = [(n if k == 0 else bi(n, SEC_AR.get(n) or (title_ar if k == len(crumbs) - 1 else '')), u) for k, (n, u) in enumerate(crumbs)]
-    img = {"@type": "ImageObject", "url": f'{site}assets/og-card.png', "width": 1200, "height": 630}
+    og = f'{site}assets/og/{og_cards.name(route)}' if og_cards.wanted(route) else f'{site}assets/og-card.png'
+    img = {"@type": "ImageObject", "url": og, "width": 1200, "height": 630}
     desc = clip(desc, 300)          # meta/og/JSON-LD description up to 300 characters, cut at a word boundary (TECH-002, 9.12.2026)
     org = {"@type": "Organization", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site,
            "logo": {"@type": "ImageObject", "url": f'{site}assets/logo-192.png', "width": 192, "height": 192}}
@@ -158,7 +165,7 @@ def _page(site, route, title, title_ar, desc, body, crumbs, seo, hef):
 <link rel="canonical" href="{url}">
 <meta property="og:type" content="{'website' if coll else 'article'}"><meta property="og:site_name" content="מדרשת האמונה · مدرسة الإيمان">
 <meta property="og:title" content="{(E(st) + " · " + E(st_ar)) if hef else (E(st_ar) + " · " + E(st))}"><meta property="og:description" content="{E(desc)}">
-<meta property="og:url" content="{url}"><meta property="og:image" content="{site}assets/og-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="מדרשת האמונה · مدرسة الإيمان">
+<meta property="og:url" content="{url}"><meta property="og:image" content="{og}"><meta name="twitter:image" content="{og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="מדרשת האמונה · مدرسة الإيمان">
 <meta property="og:locale" content="he_IL"><meta property="og:locale:alternate" content="ar_AR"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{up}favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="192x192" href="{up}assets/icon-192.png"><link rel="apple-touch-icon" href="{up}assets/apple-touch-icon.png">
 <link rel="stylesheet" href="{up}assets/fonts.css"><link rel="stylesheet" href="{up}assets/style.css">
@@ -433,6 +440,10 @@ def build(sura_he, nakh_ar):
         old_mod = dict(re.findall(r'<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>', open(os.path.join(ROOT, 'sitemap.xml'), encoding='utf-8').read()))
     except OSError:
         pass
+    have = og_cards.ensure(OG_REQ)          # pages whose card could not be rendered keep the site-wide card
+    for i, (route, h) in enumerate(pages):
+        if og_cards.wanted(route) and route not in have:
+            pages[i] = (route, h.replace(f'assets/og/{og_cards.name(route)}', 'assets/og-card.png'))
     nodate = lambda t: re.sub(r'"dateModified": "[^"]*"', '', t)
     mods = {}
     for route, h in pages:
