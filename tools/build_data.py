@@ -268,9 +268,25 @@ def share_pages(*_):
     print('static pages', n)
 
 
+BC2 = {}
+
+
 def main(fa, fb, fc):
     A = load_workbook(fa, read_only=True)
     B = load_workbook(fb, read_only=True)
+    # BC2 (owner 25.11.2026): "points of similarity and difference" box per page – store B sheet „נקודות דמיון ושוני“
+    # columns: id, section (b/n/a), number, name, Hebrew lines, Arabic lines (one per line, same order), topics ("N52 כותרת | عنوان" per line), refs, source
+    global BC2
+    BC2 = {}
+    for r in rows(B, 'נקודות דמיון ושוני')[1]:
+        if r[1] and r[2] is not None and r[4]:
+            he = [x.strip() for x in S(r[4]).split('\n') if x.strip()]
+            ar = [x.strip() for x in S(r[5] or '').split('\n') if x.strip()]
+            tp = []
+            for x in S(r[6] or '').split('\n'):
+                m = re.match(r'\s*(N\d+)\s+(.+?)\s*\|\s*(.+)$', x)
+                if m: tp.append({'code': m.group(1), 'he': m.group(2), 'ar': m.group(3)})
+            BC2[(S(r[1]), int(r[2]))] = {'he': he, 'ar': ar, 'topics': tp}
     C = load_workbook(fc, read_only=True)
     search = []  # [kind, label, route, text]
 
@@ -422,7 +438,7 @@ def main(fa, fb, fc):
         sas = [x for x in saadia[p['book']] if x['c'] and inrange(x['c'], x['v'], p['from'], p['to'])]
         fq = fq_dedupe(sorted([x for x in from_quran[p['book']] if inrange(x['c'], x['v'], p['from'], p['to'])],
                               key=lambda x: (x['c'], x['v'])), pars)
-        dump(f'torah/{p["i"]:02d}.json', {'parasha': p, 'units': us, 'verses': vs, 'parallels': pars, 'saadia': sas, 'fromQuran': fq})
+        dump(f'torah/{p["i"]:02d}.json', {'parasha': p, 'units': us, 'verses': vs, 'parallels': pars, 'saadia': sas, 'fromQuran': fq, 'bc2': BC2.get(('b', p['i']))})
         plist.append(dict(p, parallels=len(pars) + len(fq), saadia=len(sas)))
         nfq_t += len(fq)
         for x in pars:

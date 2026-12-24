@@ -233,6 +233,13 @@ def build(sura_he, nakh_ar):
             for x in by.get((v['c'], v['v']), []):
                 body.append(f'<section class="card" id="p-{E(x.get("id") or "")}"><h3>{E(x.get("ref") or "")} ⇄ {E(x.get("src") or "")}</h3>'
                             f'{two(x.get("textHe"), x.get("textAr"))}{two(x.get("note"), x.get("noteAr"), "note")}{dating(x.get("dt"), D)}</section>')
+        if d.get('bc2') and d['bc2'].get('he'):     # BC2 box (owner 25.11.2026)
+            b2 = d['bc2']
+            body.append('<section class="bc2"><h2><span class="l-he">נקודות דמיון ושוני</span><span class="l-ar" lang="ar">أوجه الشبه والاختلاف</span></h2><ul>'
+                        + ''.join(f'<li>{two(h, (b2["ar"][k] if k < len(b2["ar"]) else ""))}</li>' for k, h in enumerate(b2['he'])) + '</ul>'
+                        + (('<p><span class="l-he">נושאים קשורים:</span><span class="l-ar" lang="ar">موضوعات ذات صلة:</span> '
+                            + ' · '.join(f'<a href="{site}c/{E(t["code"])}.html">{E(t["he"])} · <span lang="ar">{E(t["ar"])}</span></a>' for t in b2['topics']) + '</p>') if b2.get('topics') else '')
+                        + '</section>')
         us = [u for u in d.get('units') or [] if u.get('name')]
         u0 = next((u for u in us if u.get('type') == 'סיפור'), us[0] if us else None)
         ctx_he = f" ({u0['name']})" if u0 else ''

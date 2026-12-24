@@ -599,6 +599,9 @@ async function viewTorah(i, anchor) {
   const unitOf = p => units.findIndex(u => inR(p.c, p.v, u.from, u.to));
   const keyP = pickKey([...d.parallels.map(p => ['p', p]), ...(d.fromQuran || []).map(p => ['q', p])], x => unitOf(x[1]), units.length);
   keyP.sort((x, y) => key(x[1].c, x[1].v) - key(y[1].c, y[1].v));
+  const bc2Html = d.bc2 && d.bc2.he.length ? `<section class="bc2"><h2>${L('נקודות דמיון ושוני', 'أوجه الشبه والاختلاف')}</h2>
+    <ul>${d.bc2.he.map((h, k) => `<li>${L(esc(h), esc(d.bc2.ar[k] || ''))}</li>`).join('')}</ul>
+    ${d.bc2.topics.length ? `<p class="muted small">${L('נושאים קשורים:', 'موضوعات ذات صلة:')} ${d.bc2.topics.map(t => `<a href="#/c/${t.code}">${L(esc(t.he), esc(t.ar))}</a>`).join(' · ')}</p>` : ''}</section>` : '';
   const keyHtml = keyP.length ? `<section class="keypar"><h2>${L('מקבילות נבחרות', 'توازيات مختارة')}</h2>
     <p class="muted small">${L('מבחר מן המקבילות המובהקות בפרשה. לחצו על מקבילה כדי לקרוא אותה במלואה.', 'مختارات من أوضح التوازيات في البرشا. اضغطوا على أي توازٍ لقراءته كاملًا.')}</p>
     ${keyP.map(([k, p]) => k === 'p' ? parallelCard(p, `b/${i}/${p.c}:${p.v}`, true, { fold: true, pre: 'k', goto: `p-${p.id}` }) : fqCard(p, true, { fold: true, pre: 'kq', goto: `q-${p.id}` })).join('')}</section>` : '';
@@ -613,7 +616,7 @@ async function viewTorah(i, anchor) {
     <div class="trsw" role="group" aria-label="התרגום הערבי · الترجمة العربية"><span class="muted small">${L('התרגום הערבי:', 'الترجمة العربية:')}</span><button type="button" data-artr="vd">${L('ון דייק (1865)', 'فان دايك (1865)')}</button><button type="button" data-artr="sa">${L('תפסיר רס״ג (המאה ה־10)', 'تفسير سعديا الفيومي (القرن العاشر)')}</button></div>
     <p class="trnote small muted" hidden>${L('תפסיר רס״ג לפי ספריא (כתב יד בעברית־ערבית), בתעתיק אוטומטי לאותיות ערביות – ייתכנו טעויות כתיב (למשל ה/ة). הנוסח המקורי באותיות עבריות מופיע כשמצביעים על הפסוק. ההסברים והציטוטים במקבילות – לפי ון דייק.', 'تفسير سعديا الفيومي حسب «سفاريا» (بالعربية اليهودية بحروف عبرية)، منقول آليًا إلى الحروف العربية – قد ترد أخطاء إملائية (مثل ه/ة). يظهر النص الأصلي بالحروف العبرية عند الإشارة إلى الآية. الشروح والاقتباسات في التوازيات حسب فان دايك.')}</p>
     ${body}
-    ${keyHtml}
+    ${bc2Html}${keyHtml}
     ${P.questions || P.questionsAr ? `<div class="qs" id="sec-qs"><h3>${L('לשולחן שבת: שאלות לשיחה וללימוד משותף', 'لمائدة السبت: أسئلة للحوار والدراسة المشتركة')}</h3><div class="two"><div class="pre col-he">${esc(P.questions || '')}</div><div class="pre col-ar ar" lang="ar">${P.questionsAr ? esc(P.questionsAr) : PENDING}</div></div></div>` : ''}
     <div class="pager">${prev ? `<a class="btn" href="#/b/${prev.i}">→ ${L(esc(prev.name), esc(stripPar(prev.nameAr)))}</a>` : '<span></span>'}${next ? `<a class="btn" href="#/b/${next.i}">${L(esc(next.name), esc(stripPar(next.nameAr)))} ←</a>` : ''}</div>`;
   setArTr(i, store.get('artr', 'vd'));
