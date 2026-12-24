@@ -175,6 +175,34 @@ def tevet10_dates():
     return out
 
 
+def purim_pesach_dates():
+    """{'purim': [[14 Adar, 15 Adar], ...], 'pesach': [[15 Nisan, 21 Nisan], ...]} (Adar II in a leap year; Israel: 7 days of Pesach),
+    this Hebrew year and the next three (X2, 24.12.2026)"""
+    try:
+        from pyluach import dates, hebrewcal
+    except ImportError:
+        return {'purim': [], 'pesach': []}
+    y = dates.HebrewDate.today().year
+    pu, pe = [], []
+    for hy in range(y, y + 4):
+        d = dates.HebrewDate(hy, 13 if hebrewcal.Year(hy).leap else 12, 14).to_pydate()
+        pu.append([d.isoformat(), (d + datetime.timedelta(days=1)).isoformat()])
+        d = dates.HebrewDate(hy, 1, 15).to_pydate()
+        pe.append([d.isoformat(), (d + datetime.timedelta(days=6)).isoformat()])
+    return {'purim': pu, 'pesach': pe}
+
+
+# Ramadan (1 Ramadan to the last day before 1 Shawwal), Umm al-Qura calendar, computed with hijri-converter (24.12.2026)
+# for 1448–1452 AH; the actual dates depend on the sighting of the moon, so the site says "approximately".
+RAMADAN_DATES = [['2027-02-08', '2027-03-08'], ['2028-01-28', '2028-02-25'], ['2029-01-16', '2029-02-13'],
+                 ['2030-01-05', '2030-02-03'], ['2030-12-26', '2031-01-23']]
+
+
+def ramadan_dates():
+    today = datetime.date.today().isoformat()
+    return [r for r in RAMADAN_DATES if r[1] >= today]
+
+
 # 27 Rajab (al-Isra wal-Mi'raj, by the common tradition), Umm al-Qura calendar; the actual date depends on the
 # sighting of the moon, so the site says "approximately". Computed with hijri-converter (13.12.2026) for 1448–1452 AH.
 ISRA_DATES = ['2027-01-05', '2027-12-25', '2028-12-14', '2029-12-03', '2030-11-23']
@@ -592,7 +620,7 @@ def main(fa, fb, fc):
     dump('appendices.json', app)
 
     used_dt.add('saadia')
-    meta = {'built': datetime.date.today().isoformat(), 'weekly': parsha_weeks(parashot), 'hanukkah': hanukkah_dates(), 'isra': isra_dates(), 'tevet10': tevet10_dates(), 'dating': {k: v for k, v in DT.items() if k in used_dt},
+    meta = {'built': datetime.date.today().isoformat(), 'weekly': parsha_weeks(parashot), 'hanukkah': hanukkah_dates(), 'isra': isra_dates(), 'tevet10': tevet10_dates(), **purim_pesach_dates(), 'ramadan': ramadan_dates(), 'dating': {k: v for k, v in DT.items() if k in used_dt},
             'parashot': plist, 'nakh': nak_list, 'suras': sura_list, 'hadith': coll_list, 'themes': themes,
             'counts': {'torahParallels': sum(len(v) for v in tpar.values()), 'nakhParallels': sum(len(v) for v in nbooks.values()),
                        'quranParallels': sum(len(v) for v in vpar.values()), 'topics': len(ctopics),
