@@ -345,3 +345,7 @@ details.refs-all > .fieldrow{padding:0 12px}
 .bc2{border:1px solid var(--line);border-inline-start:4px solid var(--gold);border-radius:14px;padding:10px 14px 6px;margin:24px 0 6px}
 .bc2 > h2{margin:2px 0 6px;color:var(--navy)}
 .bc2 ul{margin:0;padding-inline-start:20px}.bc2 li{margin:0 0 8px}
+/* cross-links of the static pages (tools/seo_links.py, 24.12.2026) */
+.static .related{border-top:1px solid var(--line);margin-top:22px;padding-top:4px}
+.static .related h2{font-size:1.05em;margin:14px 0 4px}
+.static .intro{color:var(--muted)}

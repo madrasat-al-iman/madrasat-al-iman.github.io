@@ -8,6 +8,7 @@ The public address of the site is read from site.json at the repository root ({"
 """
 import os, re, json, html, datetime
 import og_cards
+import seo_links
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'data')
@@ -109,7 +110,8 @@ def ar_first(html):
 def fold(body):
     """Parallels and sources open on click (the heading stays visible; the full text is in the page for search engines)."""
     body = re.sub(r'<section class="(card|src)"((?: id="[^"]*")?)><h3>(.*?)</h3>', r'<details class="\1 fold"\2><summary class="card-h"><div><h3>\3</h3></div></summary><div class="cb">', body)
-    return body.replace('</section>', '</div></details>')
+    # only the sections opened above: the BC2 box stays a plain <section> (24.12.2026: its closing tag was replaced too)
+    return re.sub(r'(<section class="bc2">.*?</section>)|</section>', lambda m: m.group(1) or '</div></details>', body, flags=re.S)
 
 
 SEC_AR = {'נושאים לעיון': 'موضوعات للتأمل', 'הקוראן ותפסיר עם הספר': 'القرآن وتفسير أهل الكتاب', 'התורה ופירוש האסלאם': 'التوراة وتفسير الإسلام',
@@ -134,23 +136,27 @@ def page(site, route, title, title_ar, desc, body, crumbs, seo=None):
 
 
 def _page(site, route, title, title_ar, desc, body, crumbs, seo, hef):
-    """seo: (Hebrew, Arabic) search-phrase title for <title>/og:title; the page heading stays title/title_ar."""
+    """seo: (Hebrew, Arabic) search-phrase title for <title>/og:title; the page heading stays title/title_ar.
+    desc: (Hebrew, Arabic); the page's first language comes first, as everywhere in public (24.12.2026)."""
     st, st_ar = seo or (title, title_ar)
     url = f'{site}{route}.html'
     app_url = f'{site}#/{route[:-6] if route.endswith("/index") else route}'
     if route == 'newsletter/index':
         app_url = f'{site}#/news'      # the app's archive route (SEO-008, Gemini 21.12.2026)
     coll = route.endswith('/index')
+    # the site's name is left out of content-page titles: search engines show it separately, and it pushed the subject out of view
+    ttl = ' · '.join(x for x in ((st, st_ar) if hef else (st_ar, st)) if x)
     bi = lambda he, ar: (f'{he} · {ar}' if hef else f'{ar} · {he}') if ar else he
     # bilingual BreadcrumbList names (SEO-007, Gemini 21.12.2026)
     ld_crumbs = [(n if k == 0 else bi(n, SEC_AR.get(n) or (title_ar if k == len(crumbs) - 1 else '')), u) for k, (n, u) in enumerate(crumbs)]
     og = f'{site}assets/og/{og_cards.name(route)}' if og_cards.wanted(route) else f'{site}assets/og-card.png'
     img = {"@type": "ImageObject", "url": og, "width": 1200, "height": 630}
-    desc = clip(desc, 300)          # meta/og/JSON-LD description up to 300 characters, cut at a word boundary (TECH-002, 9.12.2026)
+    # meta/og/JSON-LD description: up to 150 characters in each language, ending at a sentence or clause, without „…“ (24.12.2026)
+    desc = ' · '.join(x for x in (seo_links.trim(t, 150) for t in (desc if hef else desc[::-1])) if x)
     org = {"@type": "Organization", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site,
            "logo": {"@type": "ImageObject", "url": f'{site}assets/logo-192.png', "width": 192, "height": 192}}
     ld = {"@context": "https://schema.org", "@graph": [
-        {"@type": "CollectionPage" if coll else "Article", ("name" if coll else "headline"): clip(f'{st} · {st_ar}', 110), "inLanguage": ["he", "ar"], "url": url,
+        {"@type": "CollectionPage" if coll else "Article", ("name" if coll else "headline"): ttl if len(ttl) <= 110 else (st if hef or not st_ar else st_ar), "inLanguage": ["he", "ar"], "url": url,
          "description": desc, "isPartOf": {"@type": "WebSite", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site},
          "image": img, "dateModified": datetime.date.today().isoformat(),
          "author": org, "publisher": org, "mainEntityOfPage": {"@type": "WebPage", "@id": url}},
@@ -160,11 +166,11 @@ def _page(site, route, title, title_ar, desc, body, crumbs, seo, hef):
     up = '../' * depth
     return f"""<!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{(E(st) + " · " + E(st_ar)) if hef else (E(st_ar) + " · " + E(st))} | מדרשת האמונה · مدرسة الإيمان</title>
+<title>{E(ttl)}{' | מדרשת האמונה · مدرسة الإيمان' if coll else ''}</title>
 <meta name="description" content="{E(desc)}">
 <link rel="canonical" href="{url}">
 <meta property="og:type" content="{'website' if coll else 'article'}"><meta property="og:site_name" content="מדרשת האמונה · مدرسة الإيمان">
-<meta property="og:title" content="{(E(st) + " · " + E(st_ar)) if hef else (E(st_ar) + " · " + E(st))}"><meta property="og:description" content="{E(desc)}">
+<meta property="og:title" content="{E(ttl)}"><meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{url}"><meta property="og:image" content="{og}"><meta name="twitter:image" content="{og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="מדרשת האמונה · مدرسة الإيمان">
 <meta property="og:locale" content="he_IL"><meta property="og:locale:alternate" content="ar_AR"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{up}favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="192x192" href="{up}assets/icon-192.png"><link rel="apple-touch-icon" href="{up}assets/apple-touch-icon.png">
@@ -191,6 +197,11 @@ def build(sura_he, nakh_ar):
     D = meta.get('dating', {})
     home = ('מדרשת האמונה · مدرسة الإيمان', site)
     pages = []   # (route, html)
+    own_rel = set()
+    sfx = lambda t, x: t + x if t and len(t) <= 45 else t       # long topic titles stand alone
+    intro = lambda he, ar: f'<p class="intro"><span class="l-he">{E(he)}</span> <span class="l-ar" lang="ar">{E(ar)}</span></p>'
+    ar_ref = lambda *p: f' <span class="l-ar" lang="ar">{E(" ⇄ ".join(p))}</span>' if all(p) else ''
+    h3 = lambda he, *ar: f'<h3><span class="l-he">{E(he)}</span>{ar_ref(*ar)}</h3>' if all(ar) else f'<h3>{E(he)}</h3>'
 
     # topics
     for t in J('themes.json')['topics']:
@@ -211,13 +222,14 @@ def build(sura_he, nakh_ar):
             body.append(f'<h2>שאלות ללימוד משותף · <span lang="ar">أسئلة للدراسة المشتركة</span></h2>{two(d.get("question"), d.get("questionAr"))}')
         rel = [x.strip() for x in re.split(r';', d.get('related') or '') if re.match(r'\s*[NS]\d+', x)]
         if rel:
+            own_rel.add(f"c/{t['code']}")       # the topic lists its own related topics
             body.append('<h2>נושאים קשורים · <span lang="ar">موضوعات ذات صلة</span></h2><ul class="rel">' + ''.join(
                 f'<li><a href="{E(r.split()[0])}.html">{E(r)}</a></li>' for r in rel) + '</ul>')
-        desc = clip(d.get('summary'), 160) + ' · ' + clip(d.get('summaryAr'), 110)
+        desc = (d.get('summary'), d.get('summaryAr'))
         route = f"c/{t['code']}"
         pages.append((route, page(site, route, d['title'], d.get('titleAr') or '', desc, '\n'.join(body),
                                   [home, ('נושאים לעיון', f'{site}c/index.html'), (d['title'], f'{site}{route}.html')],
-                                  (f"{d['title']}: בין התורה לקוראן", f"{d['titleAr']}: بين التوراة والقرآن" if d.get('titleAr') else ''))))
+                                  (sfx(d['title'], ': בין התורה לקוראן'), sfx(d.get('titleAr') or '', ': بين التوراة والقرآن')))))
 
     # Torah portions
     for p in meta['parashot']:
@@ -228,10 +240,16 @@ def build(sura_he, nakh_ar):
         for x in d['parallels']:
             by.setdefault((x['c'], x['v']), []).append(x)
         body = []
+        us = [u for u in d.get('units') or [] if u.get('name')]
+        heads = {}       # a heading before the first verse of every unit (a unit that began in the previous portion: at the start)
+        for u in us:
+            heads.setdefault(max(tuple(u['from']), tuple(P['from'])), []).append(u)
         for v in d['verses']:
+            for u in heads.get((int(v['c']), int(v['v'])), []):
+                body.append(f'<h2>{E(u["name"])}' + (f' · <span lang="ar">{E(u["nameAr"])}</span>' if u.get('nameAr') else '') + '</h2>')
             body.append(f'<div class="vrow" id="v-{v["c"]}-{v["v"]}"><div class="he"><span class="num">{v["c"]}:{v["v"]}</span>{E(v["he"])}</div><div class="ar" lang="ar">{E(v["ar"])}</div></div>')
             for x in by.get((v['c'], v['v']), []):
-                body.append(f'<section class="card" id="p-{E(x.get("id") or "")}"><h3>{E(x.get("ref") or "")} ⇄ {E(x.get("src") or "")}</h3>'
+                body.append(f'<section class="card" id="p-{E(x.get("id") or "")}">{h3((x.get("ref") or "") + " ⇄ " + (x.get("src") or ""), x.get("refAr"), x.get("srcAr"))}'
                             f'{two(x.get("textHe"), x.get("textAr"))}{two(x.get("note"), x.get("noteAr"), "note")}{dating(x.get("dt"), D)}</section>')
         if d.get('bc2') and d['bc2'].get('he'):     # BC2 box (owner 25.11.2026)
             b2 = d['bc2']
@@ -240,19 +258,18 @@ def build(sura_he, nakh_ar):
                         + (('<p><span class="l-he">נושאים קשורים:</span><span class="l-ar" lang="ar">موضوعات ذات صلة:</span> '
                             + ' · '.join(f'<a href="{site}c/{E(t["code"])}.html">{E(t["he"])} · <span lang="ar">{E(t["ar"])}</span></a>' for t in b2['topics']) + '</p>') if b2.get('topics') else '')
                         + '</section>')
-        us = [u for u in d.get('units') or [] if u.get('name')]
         u0 = next((u for u in us if u.get('type') == 'סיפור'), us[0] if us else None)
-        ctx_he = f" ({u0['name']})" if u0 else ''
-        ctx_ar = f" ({u0['nameAr']})" if u0 and u0.get('nameAr') else ''
-        uhe = '، '.join(u['name'] for u in us[:4]).replace('،', ',')
-        uar = '، '.join(u['nameAr'] for u in us[:4] if u.get('nameAr'))
         chs = f"{P['book']} {gem(P['from'][0])}" + (f"–{gem(P['to'][0])}" if P['to'][0] != P['from'][0] else '')
-        desc = (f"{chs} – פרשת {P['name']}: נוסח המסורה ותרגום ון־דייק, עם {len(d['parallels'])} מקבילות מן הקוראן ומן החדית׳"
-                + (f" ({uhe})" if uhe else '') + f" · {P.get('bookAr') or ''} – برشا {ar_name}" + (f" ({uar})" if uar else ''))
+        chs_ar = f"{P.get('bookAr') or ''} {P['from'][0]}" + (f"–{P['to'][0]}" if P['to'][0] != P['from'][0] else '')
+        npar = len(d['parallels'])
+        desc = (f"פרשת {P['name']} ({chs}) מול הקוראן והחדית׳, {npar} מקבילות בעברית ובערבית" + (': ' + ', '.join(u['name'] for u in us[:4]) if us else ''),
+                f"برشا {ar_name} ({chs_ar}) مع نصوص القرآن والحديث بالعربية والعبرية" + (': ' + '، '.join(u['nameAr'] for u in us[:4] if u.get('nameAr')) if any(u.get('nameAr') for u in us) else ''))
+        body.insert(0, intro(*desc))
         route = f"b/{p['i']}"
         pages.append((route, page(site, route, f"פרשת {P['name']}", f"برشا {ar_name}", desc, '\n'.join(body),
                                   [home, ('התורה ופירוש האסלאם', f'{site}b/index.html'), (f"פרשת {P['name']}", f'{site}{route}.html')],
-                                  (f"פרשת {P['name']}{ctx_he} בקוראן ובחדית׳", f"برشا «{ar_name}»{ctx_ar} في القرآن والحديث"))))
+                                  (f"פרשת {P['name']} בקוראן ובחדית׳" + (f": {u0['name']}" if u0 else ''),
+                                   (f"{u0['nameAr']} في التوراة والقرآن (برشا {ar_name})" if u0 and u0.get('nameAr') else f"برشا {ar_name} في القرآن والحديث")))))
 
     # suras
     for s in meta['suras']:
@@ -264,20 +281,17 @@ def build(sura_he, nakh_ar):
         for v in d['verses']:
             body.append(f'<div class="vrow" id="v-{v["v"]}"><div class="he"><span class="num">{v["v"]}</span>{E(v["he"] or "")}</div><div class="ar q-text" lang="ar">{E(v["ar"] or "")} ﴿{v["v"]}﴾</div></div>')
             for x in by.get(v['v'], []):
-                body.append(f'<section class="card"><h3>{s["n"]}:{x.get("a")} ⇄ {E(x.get("ref") or "")}</h3>'
+                body.append(f'<section class="card">{h3(f'{s["n"]}:{x.get("a")} ⇄ ' + (x.get("ref") or ""), f'{d["name"]} {x.get("a")}', x.get("refAr"))}'
                             f'{two(x.get("srcHe"), x.get("srcAr"))}{two(x.get("note"), x.get("noteAr"), "note")}{dating(x.get("dt"), D)}</section>')
         he_name = sura_he[s['n']]
-        cnt = {}
-        for x in d['parallels']:
-            b = ' '.join((x.get('ref') or '').replace(',', ' ').split()[:2])
-            if b and not re.search(r'[A-Za-z\d]', b): cnt[b] = cnt.get(b, 0) + 1
-        books = sorted(cnt, key=lambda b: -cnt[b])
-        main = ('. מקבילות עיקריות: ' + ' · '.join(books[:3])) if books else ''
-        desc = f"סורה {s['n']} ({he_name}) בערבית ובתרגום עברי, עם {s['parallels']} מקבילות מן המקרא ומספרות חז״ל{main} · سورة {d['name']} مع التوازيات من المقرا وأدب الحكماء"
+        he_full = seo_links.sura_name(s['n'], he_name)
+        desc = (f"סורת {he_full}, סורה {s['n']} בקוראן, במלואה בערבית ובתרגום לעברית, עם {s['parallels']} מקבילות מן המקרא ומספרות חז״ל",
+                f"سورة {d['name']} كاملةً بالعربية مع ترجمة معانيها إلى العبرية، ومع نصوص موازية من التوراة والأنبياء وأدب الحكماء")
+        body.insert(0, intro(*desc))
         route = f"a/{s['n']}"
         pages.append((route, page(site, route, f"סורה {s['n']}: {he_name}", f"سورة {d['name']}", desc, '\n'.join(body),
                                   [home, ('הקוראן ותפסיר עם הספר', f'{site}a/index.html'), (f"סורה {s['n']}", f'{site}{route}.html')],
-                                  (f"סורת {he_name} ({s['n']}) והמקבילות בתורה ובחז״ל", f"سورة {d['name']} في ضوء التوراة وأدب الحكماء"))))
+                                  (f"סורת {he_full} בעברית, עם מקבילות מן התורה ומחז״ל", f"سورة {d['name']} بالعبرية وفي ضوء التوراة"))))
 
     # Nakh books
     for k, b in enumerate(meta['nakh'], 1):
@@ -285,13 +299,16 @@ def build(sura_he, nakh_ar):
         body = []
         for x in sorted(d['parallels'] + d.get('fromQuran', []), key=lambda x: (x['c'] or 0, x['v'] or 0)):
             src = x.get('src') or (f"קוראן {x['su']}:{x['a']}" if 'su' in x else '')
-            body.append(f'<section class="card"><h3>{E(x.get("ref") or "")} ⇄ {E(src)}</h3>{two(x.get("bibleHe"), x.get("bibleAr"))}'
+            body.append(f'<section class="card">{h3((x.get("ref") or "") + " ⇄ " + src, x.get("refAr"), x.get("srcAr") or (f"القرآن {x['su']}:{x['a']}" if "su" in x else ""))}{two(x.get("bibleHe"), x.get("bibleAr"))}'
                         f'{two(x.get("textHe") or x.get("qHe"), x.get("textAr") or x.get("qAr"))}{two(x.get("note"), x.get("noteAr"), "note")}{dating(x.get("dt"), D)}</section>')
-        desc = f"{b['book']}: {b['count']} מקבילות מן הקוראן ומן החדית׳, בנוסח המקור ובתרגום · {nakh_ar.get(b['book'], '')}: توازيات من القرآن والحديث"
+        b_ar = nakh_ar.get(b['book'], '')
+        desc = (f"ספר {b['book']} מול הקוראן והחדית׳: {b['count']} מקבילות, הפסוקים והמקורות זה מול זה בעברית ובערבית, עם הסברים",
+                f"سفر {b_ar} مع نصوص القرآن والحديث: النصوص متقابلةً بالعربية والعبرية، مع شروح")
+        body.insert(0, intro(*desc))
         route = f"n/{k}"
         pages.append((route, page(site, route, b['book'], nakh_ar.get(b['book'], ''), desc, '\n'.join(body),
                                   [home, ('נביאים וכתובים', f'{site}n/index.html'), (b['book'], f'{site}{route}.html')],
-                                  (f"{b['book']} בקוראן ובחדית׳", f"{nakh_ar.get(b['book'], '')} في القرآن والحديث"))))
+                                  (f"ספר {b['book']} בקוראן ובחדית׳", f"سفر {b_ar} في القرآن والحديث"))))
 
     # translated hadith, one page per collection (only hadith that have a Hebrew translation)
     COLL_FULL = {'בוח׳ארי': ('צחיח אל־בוח׳ארי', 'صحيح البخاري'), 'מוסלם': ('צחיח מוסלם', 'صحيح مسلم'), 'תרמד׳י': ('סונן א־תרמד׳י', 'سنن الترمذي'),
@@ -310,12 +327,12 @@ def build(sura_he, nakh_ar):
             book_ar = f' · {E(x["bookAr"])}' if x.get('bookAr') else ''
             body.append(f'<section class="card" id="h-{E(str(x["n"]))}"><h3><span class="l-he">{E(he_full)} {E(str(x["n"]))}{book}</span> '
                         f'<span class="l-ar" lang="ar">{E(ar_full)} {E(str(x["n"]))}{book_ar}</span></h3>{two(x.get("he"), x.get("ar"))}</section>')
-        desc = (f"{len(items)} חדית׳ מתוך {he_full} בנוסח הערבי ובתרגום עברי חדש – מאגר המקבילות בין הקוראן, החדית׳, המקרא וספרות חז״ל"
-                f" · {len(items)} حديثًا من {ar_full} بالنص العربي مع ترجمة عبرية جديدة")
+        desc = (f"{len(items)} חדית׳ מתוך {he_full} בנוסח הערבי המלא ובתרגום עברי חדש, ממאגר המקבילות בין הקוראן, החדית׳, המקרא וחז״ל",
+                f"{len(items)} حديثًا من {ar_full} بالنص العربي الكامل مع ترجمة عبرية جديدة")
         route = f"h/{c['i']}"
         pages.append((route, page(site, route, he_full, ar_full, desc, '\n'.join(body),
                                   [home, ('חדית׳', f'{site}h/index.html'), (he_full, f'{site}{route}.html')],
-                                  (f"{he_full}: חדית׳ בתרגום עברי", f"{ar_full}: أحاديث مع ترجمة عبرية"))))
+                                  (f"{he_full} בעברית: חדית׳ עם תרגום", f"{ar_full} بالعبرية: أحاديث مترجمة"))))
 
     # appendices (disputes, twin roots, pearls, historical crossroads)
     try:
@@ -365,37 +382,49 @@ def build(sura_he, nakh_ar):
         dhe, dar = APX_DESC.get(slug, (t['title'], APP_AR.get(slug, '')))
         route = f'x/{slug}'
         title_ar = APP_AR.get(slug, '')
-        pages.append((route, page(site, route, t['title'], title_ar, f'{dhe} ({len(t["rows"])}) · {dar}', '\n'.join(body),
+        pages.append((route, page(site, route, t['title'], title_ar, (dhe, dar), '\n'.join(body),
                                   [home, ('נספחים', f'{site}x/index.html'), (t['title'], f'{site}{route}.html')],
                                   (f"{t['title']} – בין היהדות לאסלאם", f"{title_ar} – بين اليهودية والإسلام"))))
 
     # section index pages + prev/next between pages (TECH-001, Gemini 7.12.2026; Claude 9.12.2026)
-    def pager(sec, keys, names):
+    def pager(sec, keys, names, names_ar):
+        two_l = lambda n: (f'{E(names[n])} · <span lang="ar">{E(names_ar[n])}</span>' if sec in 'bn' else f'<span lang="ar">{E(names_ar[n])}</span> · {E(names[n])}') if names_ar[n] else E(names[n])
         for n, (k, nm) in enumerate(zip(keys, names)):
             route = f'{sec}/{k}'
             i = next(j for j, (r, _) in enumerate(pages) if r == route)
-            prv = f'<a rel="prev" href="{keys[n - 1]}.html">→ {E(names[n - 1])}</a>' if n > 0 else ''
-            nxt = f'<a rel="next" href="{keys[n + 1]}.html">{E(names[n + 1])} ←</a>' if n + 1 < len(keys) else ''
+            prv = f'<a rel="prev" href="{keys[n - 1]}.html">→ {two_l(n - 1)}</a>' if n > 0 else ''
+            nxt = f'<a rel="next" href="{keys[n + 1]}.html">{two_l(n + 1)} ←</a>' if n + 1 < len(keys) else ''
             up_ = f'<a href="index.html">{E(SECN[sec][0])} · <span lang="ar">{E(SECN[sec][1])}</span></a>'
             nav = f'<nav class="pager" aria-label="ניווט · تنقّل"><p>{" · ".join(x for x in (prv, up_, nxt) if x)}</p></nav>\n'
-            pages[i] = (route, pages[i][1].replace('\n</main>', '\n' + nav + '</main>', 1))
+            rel_ = seo_links.block(route, G, NAMES, skip=('c',) if route in own_rel else ()) if sec in 'cabn' else ''
+            if rel_:
+                rel_ = (rel_ if sec in 'bn' else ar_first(rel_)) + '\n'
+            pages[i] = (route, pages[i][1].replace('\n</main>', '\n' + rel_ + nav + '</main>', 1))
     SECN = {'c': ('נושאים לעיון', 'موضوعات للتأمل'), 'a': ('הקוראן ותפסיר עם הספר', 'القرآن وتفسير أهل الكتاب'),
             'b': ('התורה ופירוש האסלאם', 'التوراة وتفسير الإسلام'), 'n': ('נביאים וכתובים', 'الأنبياء والكتب'),
             'h': ('חדית׳', 'الحديث'), 'x': ('נספחים', 'ملاحق')}
     par = meta['parashot']
-    pager('b', [str(p['i']) for p in par], [f"פרשת {p['name']}" for p in par])
-    pager('a', [str(x['n']) for x in meta['suras']], [f"סורה {x['n']}: {sura_he[x['n']]}" for x in meta['suras']])
-    pager('n', [str(k) for k, _ in enumerate(meta['nakh'], 1)], [b['book'] for b in meta['nakh']])
+    p_ar = lambda p: 'برشا ' + re.sub(r'\s*\(.*?\)', '', p.get('nameAr') or '')
+    all_t = J('themes.json')['topics']
+    # links between pages that quote each other (24.12.2026; tools/seo_links.py)
+    G = seo_links.graph(J, meta, all_t)
+    NAMES = {f"b/{p['i']}": (f"פרשת {p['name']}", p_ar(p)) for p in par}
+    NAMES.update({f"a/{x['n']}": (f"סורת {seo_links.sura_name(x['n'], sura_he[x['n']])}", f"سورة {x['name']}") for x in meta['suras']})
+    NAMES.update({f'n/{k}': (f"ספר {b['book']}", f"سفر {nakh_ar.get(b['book'], '')}") for k, b in enumerate(meta['nakh'], 1)})
+    NAMES.update({f"c/{t['code']}": (t['title'], t.get('titleAr') or '') for t in all_t})
+    pager('b', [str(p['i']) for p in par], [f"פרשת {p['name']}" for p in par], [p_ar(p) for p in par])
+    pager('a', [str(x['n']) for x in meta['suras']], [f"סורה {x['n']}: {sura_he[x['n']]}" for x in meta['suras']], [f"سورة {x['name']}" for x in meta['suras']])
+    pager('n', [str(k) for k, _ in enumerate(meta['nakh'], 1)], [b['book'] for b in meta['nakh']], [nakh_ar.get(b['book'], '') for b in meta['nakh']])
     # prev/next also in topics, hadith collections and appendices (SEO-008, Gemini 21.12.2026)
     have = {r for r, _ in pages}
     tps = [t for t in J('themes.json')['topics'] if f"c/{t['code']}" in have]
     gord = list(dict.fromkeys(t.get('group') or '' for t in tps))
     tps.sort(key=lambda t: gord.index(t.get('group') or ''))
-    pager('c', [t['code'] for t in tps], [f"{t['code']} · {t['title']}" for t in tps])
+    pager('c', [t['code'] for t in tps], [f"{t['code']} · {t['title']}" for t in tps], [t.get('titleAr') or '' for t in tps])
     hs = [c for c in meta.get('hadith', []) if c.get('translated') and f"h/{c['i']}" in have]
-    pager('h', [str(c['i']) for c in hs], [COLL_FULL.get(c['collection'], (c['collection'], ''))[0] for c in hs])
+    pager('h', [str(c['i']) for c in hs], [COLL_FULL.get(c['collection'], (c['collection'], ''))[0] for c in hs], [COLL_FULL.get(c['collection'], ('', ''))[1] for c in hs])
     xs = [k for k in apx if f'x/{k}' in have]
-    pager('x', xs, [apx[k]['title'] for k in xs])
+    pager('x', xs, [apx[k]['title'] for k in xs], [APP_AR.get(k, '') for k in xs])
     li = lambda href, he, ar: f'<li><a href="{E(href)}"><span class="l-he">{E(he)}</span> <span class="l-ar" lang="ar">{E(ar)}</span></a></li>'
     topics = J('themes.json')['topics']
     groups = {}
@@ -410,7 +439,7 @@ def build(sura_he, nakh_ar):
                       for bk in dict.fromkeys(p['book'] for p in par)), len(par),
               f'{len(par)} פרשות השבוע, בנוסח המסורה ובתרגום ון־דייק, עם המקבילות מן הקוראן ומן החדית׳',
               f'{len(par)} برشا (الفصول الأسبوعية من التوراة) بالنص الماسوري وترجمة فان دايك، مع التوازيات من القرآن والحديث'),
-        'a': ('<ul class="rel">' + ''.join(li(f"{x['n']}.html", f"סורה {x['n']}: {sura_he[x['n']]} ({x['parallels']})", f"سورة {x['name']}") for x in meta['suras']) + '</ul>', len(meta['suras']),
+        'a': ('<ul class="rel">' + ''.join(li(f"{x['n']}.html", f"סורה {x['n']}: {seo_links.sura_name(x['n'], sura_he[x['n']])}", f"سورة {x['name']}") for x in meta['suras']) + '</ul>', len(meta['suras']),
               'כל 114 הסורות בערבית ובתרגום עברי, עם המקבילות מן המקרא ומספרות חז״ל',
               'سور القرآن الـ114 بالعربية مع ترجمة عبرية، ومع التوازيات من المقرا وأدب الحكماء'),
         'n': ('<ul class="rel">' + ''.join(li(f"{k}.html", f"{b['book']} ({b['count']})", nakh_ar.get(b['book'], '')) for k, b in enumerate(meta['nakh'], 1)) + '</ul>', len(meta['nakh']),
@@ -421,12 +450,19 @@ def build(sura_he, nakh_ar):
         'x': ('<ul class="rel">' + ''.join(li(f"{slug}.html", f"{t['title']} ({len(t['rows'])})", APP_AR.get(slug, '')) for slug, t in apx.items()) + '</ul>', len(apx),
               'נספחים: מחלוקות יסוד, שורשים תאומים, פנינים מקבילות וצומתי מפגש היסטוריים', 'ملاحق: الخلافات الأساسية، والجذور التوأم، ولآلئ متوازية، وملتقيات تاريخية'),
     }
+    # what people look for, in place of the names of the sections (which stay the page headings)
+    SEC_SEO = {'c': ('יהדות ואסלאם: 259 נושאים בתורה ובקוראן'.replace('259', str(len(topics))), 'اليهودية والإسلام: موضوعات مقارنة بين التوراة والقرآن'),
+               'a': ('הקוראן בעברית ובערבית: כל 114 הסורות, עם מקבילות מן התורה', 'القرآن بالعبرية والعربية: 114 سورة مع نصوص التوراة'),
+               'b': ('פרשת השבוע בקוראן ובחדית׳: כל פרשות התורה', 'التوراة بالعربية والعبرية مع القرآن والحديث: فصول الأسبوع'),
+               'n': ('נביאים וכתובים בקוראן ובחדית׳', 'أنبياء التناخ وأسفاره في القرآن والحديث'),
+               'h': ('חדית׳ בעברית: צחיח אל־בוח׳ארי, צחיח מוסלם ועוד', 'الحديث النبوي بالعبرية: صحيح البخاري وصحيح مسلم وغيرهما'),
+               'x': ('יהדות ואסלאם: מחלוקות יסוד, שורשים משותפים ופנינים', 'اليهودية والإسلام: خلافات أساسية وجذور مشتركة ولآلئ')}
     for sec in 'cabnhx':
         body, cnt, dhe, dar = LST[sec]
         he, ar = SECN[sec]
         route = f'{sec}/index'
-        pages.append((route, page(site, route, he, ar, f'{dhe} · {dar}', f'<p><span class="l-he">{E(dhe)}.</span> <span class="l-ar" lang="ar">{E(dar)}.</span></p>\n' + body,
-                                  [home, (he, f'{site}{route}.html')], (he, ar))))
+        pages.append((route, page(site, route, he, ar, (dhe, dar), f'<p><span class="l-he">{E(dhe)}.</span> <span class="l-ar" lang="ar">{E(dar)}.</span></p>\n' + body,
+                                  [home, (he, f'{site}{route}.html')], SEC_SEO[sec])))
 
     # newsletter archive as a static section page (TECH-004, Gemini 20.12.2026): crawlers ignore #/news
     try:
@@ -438,7 +474,7 @@ def build(sura_he, nakh_ar):
         dhe, dar = f'ארכיון הגיליון השבועי – {len(nl)} גיליונות', f'أرشيف النشرة الأسبوعية – {ar_issues(len(nl))}'
         body = '<ul class="rel">' + ''.join(li(os.path.basename(n['url']), f"{'.'.join(reversed(n['date'].split('-')))} · {n.get('title') or ''}", n.get('titleAr') or '') for n in nl) + '</ul>'
         route = 'newsletter/index'
-        pages.append((route, page(site, route, he, ar, f'{dhe} · {dar}', f'<p><span class="l-he">{E(dhe)}.</span> <span class="l-ar" lang="ar">{E(dar)}.</span></p>\n' + body,
+        pages.append((route, page(site, route, he, ar, (dhe, dar), f'<p><span class="l-he">{E(dhe)}.</span> <span class="l-ar" lang="ar">{E(dar)}.</span></p>\n' + body,
                                   [home, (he, f'{site}{route}.html')], (he, ar))))
 
     today = datetime.date.today().isoformat()

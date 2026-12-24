@@ -135,6 +135,26 @@ def seo(page, date, title_he, title_ar):
     return page
 
 
+def related(page):
+    """Links from an archived issue to the static pages of the portion, suras and topics it cites (24.12.2026): the issue's own links
+    lead into the app (#/b/12/49:1), which search engines read as the home page. The names come from those pages' headings. Idempotent."""
+    page = re.sub(r'<!--nl-rel-->.*?<!--/nl-rel-->\n?', '', page, flags=re.S)
+    items = []
+    for r in dict.fromkeys(f'{a}/{b}' for a, b in re.findall(r'href="[^"]*#/([abcn])/([A-Z]?\d+)', page)):
+        try:
+            h1 = re.search(r'<h1>(.*?)</h1>', open(os.path.join(ROOT, r + '.html'), encoding='utf-8').read(), re.S).group(1)
+        except (OSError, AttributeError):
+            continue
+        ar, he = re.search(r'lang="ar">(.*?)</span>', h1), re.search(r'class="l-he">(.*?)</span>', h1)
+        if ar and he:
+            items.append(f'<a href="../{r}.html" style="color:#1f2a44"><span data-l="ar">{ar.group(1)}</span><span class="nl-sep"> · </span><span data-l="he">{he.group(1)}</span></a>')
+    items.append('<a href="index.html" style="color:#1f2a44"><span data-l="ar">كل أعداد النشرة</span><span class="nl-sep"> · </span><span data-l="he">כל הגיליונות</span></a>')
+    block = ('<!--nl-rel--><nav dir="rtl" style="max-width:680px;margin:0 auto 16px;padding:0 18px;text-align:center;font-family:Arial,sans-serif;font-size:14px;line-height:1.9;color:#555">'
+             '<b><span data-l="ar">المصادر في الموقع</span><span class="nl-sep"> · </span><span data-l="he">המקורות באתר</span></b><br>' + '<br>'.join(items) + '</nav><!--/nl-rel-->\n')
+    k = page.rfind('<p dir="rtl" style="max-width:680px')
+    return page[:k] + block + page[k:] if k >= 0 else page
+
+
 def seo_retrofit():
     idx = json.load(open(os.path.join(ROOT, 'newsletter', 'index.json'), encoding='utf-8'))
     for n in idx:
@@ -142,7 +162,7 @@ def seo_retrofit():
         if not os.path.exists(p):
             continue
         t = open(p, encoding='utf-8').read()
-        u = seo(t, n['date'], n['title'], n['titleAr'])
+        u = related(seo(t, n['date'], n['title'], n['titleAr']))
         if u != t:
             open(p, 'w', encoding='utf-8').write(u)
             print('seo:', p)
@@ -177,7 +197,7 @@ def main(src, date, title_he, title_ar):
 <a href="../index.html#/news" style="color:#1f2a44;font-weight:bold">للاشتراك في النشرة الأسبوعية · להרשמה לגיליון השבועי</a> · {d}</p>
 </body></html>
 """
-    page = seo(langify(page), date, title_he, title_ar)
+    page = related(seo(langify(page), date, title_he, title_ar))
     assert '@' not in re.sub(r'<style>.*?</style>|<script type="application/ld\+json">.*?</script>', '', page, flags=re.S), 'e-mail address left in page'
     assert not re.search(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', page), 'e-mail address left in page'
     os.makedirs(os.path.join(ROOT, 'newsletter'), exist_ok=True)
