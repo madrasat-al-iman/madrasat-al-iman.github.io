@@ -140,7 +140,7 @@ def related(page):
     lead into the app (#/b/12/49:1), which search engines read as the home page. The names come from those pages' headings. Idempotent."""
     page = re.sub(r'<!--nl-rel-->.*?<!--/nl-rel-->\n?', '', page, flags=re.S)
     items = []
-    for r in dict.fromkeys(f'{a}/{b}' for a, b in re.findall(r'href="[^"]*#/([abcn])/([A-Z]?\d+)', page)):
+    for r in dict.fromkeys(f'{a}/{b}' for a, b in re.findall(r'href="[^"]*#/([abcnhx])/([A-Za-z]?[A-Za-z0-9]+)', page)):
         try:
             h1 = re.search(r'<h1>(.*?)</h1>', open(os.path.join(ROOT, r + '.html'), encoding='utf-8').read(), re.S).group(1)
         except (OSError, AttributeError):
@@ -155,6 +155,18 @@ def related(page):
     return page[:k] + block + page[k:] if k >= 0 else page
 
 
+def meta_fix(page):
+    """TECH-008 (Gemini 27.12.2026; idempotent): the archive link goes to the static archive, twitter:image and og:image:alt."""
+    page = re.sub(r'(<nav class="nlnav"[^>]*>(?:(?!</nav>).)*?)<a href="\.\./index\.html#/news">', r'\1<a href="index.html">', page, count=1, flags=re.S)
+    if 'name="twitter:image"' not in page:
+        page = re.sub(r'(<meta property="og:image" content="([^"]*)">)', lambda m: m.group(1) + f'<meta name="twitter:image" content="{m.group(2)}">', page, count=1)
+    if 'og:image:alt' not in page:
+        t = re.search(r'<meta property="og:title" content="([^"]*)">', page)
+        if t:
+            page = page.replace('<meta name="twitter:image"', f'<meta property="og:image:alt" content="{t.group(1)}"><meta name="twitter:image"', 1)
+    return page
+
+
 def seo_retrofit():
     idx = json.load(open(os.path.join(ROOT, 'newsletter', 'index.json'), encoding='utf-8'))
     for n in idx:
@@ -162,7 +174,7 @@ def seo_retrofit():
         if not os.path.exists(p):
             continue
         t = open(p, encoding='utf-8').read()
-        u = related(seo(t, n['date'], n['title'], n['titleAr']))
+        u = meta_fix(related(seo(t, n['date'], n['title'], n['titleAr'])))
         if u != t:
             open(p, 'w', encoding='utf-8').write(u)
             print('seo:', p)
@@ -197,7 +209,7 @@ def main(src, date, title_he, title_ar):
 <a href="../index.html#/news" style="color:#1f2a44;font-weight:bold">للاشتراك في النشرة الأسبوعية · להרשמה לגיליון השבועי</a> · {d}</p>
 </body></html>
 """
-    page = related(seo(langify(page), date, title_he, title_ar))
+    page = meta_fix(related(seo(langify(page), date, title_he, title_ar)))
     assert '@' not in re.sub(r'<style>.*?</style>|<script type="application/ld\+json">.*?</script>', '', page, flags=re.S), 'e-mail address left in page'
     assert not re.search(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', page), 'e-mail address left in page'
     os.makedirs(os.path.join(ROOT, 'newsletter'), exist_ok=True)

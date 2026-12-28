@@ -153,17 +153,24 @@ def _page(site, route, title, title_ar, desc, body, crumbs, seo, hef):
     img = {"@type": "ImageObject", "url": og, "width": 1200, "height": 630}
     # meta/og/JSON-LD description: up to 150 characters in each language, ending at a sentence or clause, without „…“ (24.12.2026)
     desc = ' · '.join(x for x in (seo_links.trim(t, 150) for t in (desc if hef else desc[::-1])) if x)
-    org = {"@type": "Organization", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site,
+    org = {"@type": "Organization", "@id": f'{site}#org', "name": "מדרשת האמונה · مدرسة الإيمان", "url": site,
            "logo": {"@type": "ImageObject", "url": f'{site}assets/logo-192.png', "width": 192, "height": 192}}
     ld = {"@context": "https://schema.org", "@graph": [
         {"@type": "CollectionPage" if coll else "Article", ("name" if coll else "headline"): ttl if len(ttl) <= 110 else (st if hef or not st_ar else st_ar), "inLanguage": ["he", "ar"], "url": url,
-         "description": desc, "isPartOf": {"@type": "WebSite", "name": "מדרשת האמונה · مدرسة الإيمان", "url": site},
+         "description": desc, "isPartOf": {"@type": "WebSite", "@id": f'{site}#website', "name": "מדרשת האמונה · مدرسة الإيمان", "url": site},
          "image": img, "dateModified": datetime.date.today().isoformat(),
          "author": org, "publisher": org, "mainEntityOfPage": {"@type": "WebPage", "@id": url}},
         {"@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": k + 1, "name": n, "item": u} for k, (n, u) in enumerate(ld_crumbs)]}]}
+    if coll:   # the section's items as an ItemList (SEO-009, Gemini 28.12.2026)
+        base = url.rsplit('/', 1)[0] + '/'
+        items = list(dict.fromkeys(m for m in re.findall(r'href="([^"#:/?]+\.html)"', body) if m != 'index.html'))
+        if items:
+            ld["@graph"][0]["mainEntity"] = {"@type": "ItemList", "numberOfItems": len(items), "itemListElement": [
+                {"@type": "ListItem", "position": k + 1, "url": base + u} for k, u in enumerate(items[:20])]}
     depth = route.count('/')
     up = '../' * depth
+    crumb_html = ' · '.join(f'<a href="{E(u)}">{E(n)}{(" · <span lang=" + chr(34) + "ar" + chr(34) + ">" + E(SEC_AR[n]) + "</span>") if n in SEC_AR else ""}</a>' for n, u in crumbs[:-1])
     return f"""<!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(ttl)}{' | מדרשת האמונה · مدرسة الإيمان' if coll else ''}</title>
@@ -171,16 +178,17 @@ def _page(site, route, title, title_ar, desc, body, crumbs, seo, hef):
 <link rel="canonical" href="{url}">
 <meta property="og:type" content="{'website' if coll else 'article'}"><meta property="og:site_name" content="מדרשת האמונה · مدرسة الإيمان">
 <meta property="og:title" content="{E(ttl)}"><meta property="og:description" content="{E(desc)}">
-<meta property="og:url" content="{url}"><meta property="og:image" content="{og}"><meta name="twitter:image" content="{og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="מדרשת האמונה · مدرسة الإيمان">
-<meta property="og:locale" content="he_IL"><meta property="og:locale:alternate" content="ar_AR"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="{url}"><meta property="og:image" content="{og}"><meta name="twitter:image" content="{og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="{E(ttl)}">
+<meta property="og:locale" content="{'he_IL' if hef else 'ar_AR'}"><meta property="og:locale:alternate" content="{'ar_AR' if hef else 'he_IL'}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{up}favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="192x192" href="{up}assets/icon-192.png"><link rel="apple-touch-icon" href="{up}assets/apple-touch-icon.png">
 <link rel="stylesheet" href="{up}assets/fonts.css"><link rel="stylesheet" href="{up}assets/style.css">
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 </head><body class="static{" he-first" if hef else ""}">
+<a class="skip" href="#main">דלג לתוכן · <span lang="ar">انتقل إلى المحتوى</span></a>
 <header class="top"><div class="brand"><a href="{up}index.html" class="logo"><img src="{up}assets/logo-96.png" class="logo-img" width="40" height="40" alt="">מדרשת האמונה <span class="sep">·</span> <span lang="ar">مدرسة الإيمان</span></a></div>
-<nav class="tabs"><a href="{up}c/index.html"><span class="l-he">נושאים לעיון</span><span class="l-ar" lang="ar">موضوعات للتأمل</span></a><a href="{up}a/index.html"><span class="l-he">הקוראן ותפסיר עם הספר</span><span class="l-ar" lang="ar">القرآن وتفسير أهل الكتاب</span></a><a href="{up}b/index.html"><span class="l-he">התורה ופירוש האסלאם</span><span class="l-ar" lang="ar">التوراة وتفسير الإسلام</span></a><a href="{up}n/index.html"><span class="l-he">נביאים וכתובים</span><span class="l-ar" lang="ar">الأنبياء والكتب</span></a><a href="{up}h/index.html"><span class="l-he">חדית׳</span><span class="l-ar" lang="ar">الحديث</span></a><a href="{up}x/index.html"><span class="l-he">נספחים</span><span class="l-ar" lang="ar">ملاحق</span></a></nav></header>
-<main class="page">
-<div class="crumbs">{' · '.join(f'<a href="{E(u)}">{E(n)}</a>' for n, u in crumbs[:-1])}</div>
+<nav class="tabs" aria-label="מדורי האתר · أقسام الموقع"><a href="{up}c/index.html"><span class="l-he">נושאים לעיון</span><span class="l-ar" lang="ar">موضوعات للتأمل</span></a><a href="{up}a/index.html"><span class="l-he">הקוראן ותפסיר עם הספר</span><span class="l-ar" lang="ar">القرآن وتفسير أهل الكتاب</span></a><a href="{up}b/index.html"><span class="l-he">התורה ופירוש האסלאם</span><span class="l-ar" lang="ar">التوراة وتفسير الإسلام</span></a><a href="{up}n/index.html"><span class="l-he">נביאים וכתובים</span><span class="l-ar" lang="ar">الأنبياء والكتب</span></a><a href="{up}h/index.html"><span class="l-he">חדית׳</span><span class="l-ar" lang="ar">الحديث</span></a><a href="{up}x/index.html"><span class="l-he">נספחים</span><span class="l-ar" lang="ar">ملاحق</span></a></nav></header>
+<main class="page" id="main" tabindex="-1">
+<nav class="crumbs" aria-label="{'מיקום בדף · مسار الصفحة' if hef else 'مسار الصفحة · מיקום בדף'}">{crumb_html}</nav>
 <h1><span class="l-he">{E(title)}</span><span class="l-ar" lang="ar">{E(title_ar)}</span></h1>
 <p><a class="btn primary" href="{E(app_url)}"><span class="l-he">לתצוגה המלאה באתר (חיפוש, השמעה, שיתוף)</span><span class="l-ar" lang="ar">إلى العرض الكامل في الموقع</span></a></p>
 {body}

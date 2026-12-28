@@ -82,6 +82,11 @@ def main():
         elif p.canonical.replace(BASE, "") not in (rel, rel.replace("index.html", "")):
             issues["canonical מצביע לכתובת אחרת"].append(f"{rel} → {p.canonical}")
         if not p.meta.get("og:image"): issues["בלי og:image"].append(rel)
+        # local og:image / twitter:image must exist on disk (TECH-007, Gemini 27.12.2026)
+        for k in ("og:image", "twitter:image"):
+            u = p.meta.get(k, "")
+            if u.startswith(BASE) and not os.path.exists(os.path.join(root, unquote(urlparse(u).path.lstrip("/")))):
+                issues[f"{k} שאין לו קובץ"].append(f"{rel} → {u}")
         if not p.lang: issues["בלי lang ב-html"].append(rel)
         if p.h1 != 1: issues["מספר h1 שונה מ-1"].append(f"{rel} ({p.h1})")
         if "noindex" in p.meta.get("robots", ""): issues["noindex"].append(rel)
@@ -118,7 +123,7 @@ def main():
         for q in seen: inbound[q] += 1
     by_sec = defaultdict(lambda: [0, 0])
     for rel in pages:
-        if rel == "index.html" or rel.startswith(("newsletter/", "guest/")): continue
+        if rel == "index.html" or rel.startswith("guest/"): continue   # newsletter/ is checked too (TECH-007, 27.12.2026)
         sec = rel.split("/")[0]; by_sec[sec][1] += 1
         if inbound[rel] == 0:
             by_sec[sec][0] += 1; issues["עמוד יתום (אין אליו קישור מעמוד HTML אחר)"].append(rel)

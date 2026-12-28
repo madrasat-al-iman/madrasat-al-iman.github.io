@@ -7,11 +7,12 @@ import os, json, hashlib, html
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, 'assets', 'og')
 SEC = {'a': ('القرآن وتفسير أهل الكتاب', 'הקוראן ותפסיר עם הספר'), 'b': ('التوراة وتفسير الإسلام', 'התורה ופירוש האסלאם'),
-       'n': ('الأنبياء والكتب', 'נביאים וכתובים'), 'c': ('موضوعات للتأمل', 'נושאים לעיון')}
+       'n': ('الأنبياء والكتب', 'נביאים וכתובים'), 'c': ('موضوعات للتأمل', 'נושאים לעיון'),
+       'h': ('الحديث', 'חדית׳'), 'x': ('ملاحق', 'נספחים')}   # h/, x/ and the section index pages: SEO-010, Gemini 28.12.2026
 WANT = tuple(SEC)
 
 def wanted(route):
-    return route.split('/')[0] in WANT and not route.endswith('/index') and route.count('/') == 1
+    return route.split('/')[0] in WANT and route.count('/') == 1
 
 def name(route):
     return route.replace('/', '-') + '.jpg'
