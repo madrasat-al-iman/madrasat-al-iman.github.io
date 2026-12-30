@@ -36,7 +36,7 @@
   <div class="brand">
     <a href="#/" class="logo"><img src="assets/logo-96.png" class="logo-img" width="40" height="40" alt=""><span lang="ar">مدرسة الإيمان</span> <span class="sep">·</span> מדרשת האמונה</a>
   </div>
-  <nav class="tabs" id="tabs">
+  <nav class="tabs" id="tabs" aria-label="מדורי האתר · أقسام الموقع">
     <a href="#/c" data-tab="c"><span class="l-ar" lang="ar">موضوعات للتأمل</span><span class="l-he">נושאים לעיון</span></a>
     <a href="#/a" data-tab="a"><span class="l-ar" lang="ar">القرآن وتفسير أهل الكتاب</span><span class="l-he">הקוראן ותפסיר עם הספר</span></a>
     <a href="#/b" data-tab="b"><span class="l-ar" lang="ar">التوراة وتفسير الإسلام</span><span class="l-he">התורה ופירוש האסלאם</span></a>
@@ -44,6 +44,7 @@
     <a href="#/h" data-tab="h" class="m-only"><span class="l-ar" lang="ar">الحديث</span><span class="l-he">חדית׳</span></a>
     <a href="#/x" data-tab="x" class="m-only"><span class="l-ar" lang="ar">ملاحق</span><span class="l-he">נספחים</span></a>
     <a href="#/saved" data-tab="saved" class="m-only"><span class="l-ar" lang="ar">المحفوظات</span><span class="l-he">שמורים</span> <span class="svcount"></span></a>
+    <a href="#/contact" data-tab="contact" class="m-only"><span class="l-ar" lang="ar">تواصل معنا</span><span class="l-he">צור קשר</span></a>
     <div class="more" id="more">
       <button type="button" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu"><span class="l-ar" lang="ar">المزيد</span><span class="l-he">עוד</span> ▾</button>
       <div class="menu" id="moreMenu">
@@ -98,8 +99,8 @@
   <p class="footlinks static-links"><a href="c/index.html"><span lang="ar">موضوعات للتأمل</span> · נושאים לעיון</a> · <a href="a/index.html"><span lang="ar">القرآن</span> · הקוראן</a> · <a href="b/index.html"><span lang="ar">التوراة</span> · התורה</a> · <a href="n/index.html"><span lang="ar">الأنبياء والكتب</span> · נביאים וכתובים</a> · <a href="h/index.html"><span lang="ar">الحديث</span> · חדית׳</a> · <a href="x/index.html"><span lang="ar">ملاحق</span> · נספחים</a> · <a href="newsletter/index.html"><span lang="ar">النشرة الأسبوعية</span> · הגיליון השבועי</a></p>
   <p id="built"></p>
 </footer>
-<div class="toast" id="toast" role="status"></div>
-<div class="modal" id="modal" hidden><div class="modal-box" role="dialog" aria-modal="true" aria-label="חלון · نافذة"><button type="button" class="x" id="modalClose" aria-label="סגור · إغلاق">✕</button><div id="modalBody"></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="modal" id="modal" hidden><div class="modal-box" role="dialog" aria-modal="true" aria-label="חלון · نافذة" id="modalBox"><button type="button" class="x" id="modalClose" aria-label="סגור · إغلاق">✕</button><div id="modalBody"></div></div></div>
 <script src="assets/app.js"></script>
 </body>
 </html>

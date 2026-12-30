@@ -166,7 +166,12 @@ let MODAL_FROM = null;   // UX-001 (Gemini, 9.12): focus returns to the opener w
 function closeModal() { $('#modal').hidden = true; if (MODAL_FROM && document.contains(MODAL_FROM)) MODAL_FROM.focus(); MODAL_FROM = null; }
 $('#modalClose').onclick = closeModal;
 $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
-function modal(html) { MODAL_FROM = document.activeElement; $('#modalBody').innerHTML = html; $('#modal').hidden = false; $('#modalClose').focus(); }
+function modal(html) {
+  MODAL_FROM = document.activeElement; $('#modalBody').innerHTML = html;
+  const h = $('#modalBody h2'), box = $('#modalBox');   // UX-007: name the dialog by its heading
+  if (h) { h.id = 'modalTitle'; box.setAttribute('aria-labelledby', 'modalTitle'); box.removeAttribute('aria-label'); } else { box.removeAttribute('aria-labelledby'); box.setAttribute('aria-label', 'חלון · نافذة'); }
+  $('#modal').hidden = false; $('#modalClose').focus();
+}
 
 /* ---------- study / share ---------- */
 $('#study').onclick = () => {
@@ -176,7 +181,7 @@ $('#study').onclick = () => {
   const text = `הזמנה ללימוד בחברותא · دعوة إلى دراسة مشتركة — מדרשת האמונה · مدرسة الإيمان\n${where}\n${url}\nחדר וידאו · غرفة فيديو (Jitsi): ${room}`;
   modal(`<h2>${L('לימוד בחברותא', 'دراسة مشتركة (حَبروتا)')}</h2>
     <p class="small muted">${L('חדר וידאו חינמי ב־Jitsi Meet, ללא צורך בחשבון. שלחו את ההזמנה ולחצו "כנסו לחדר".', 'غرفة فيديو مجانية في Jitsi Meet دون حاجة إلى حساب. أرسلوا الدعوة ثم اضغطوا «ادخلوا الغرفة».')}</p>
-    <textarea id="inv">${esc(text)}</textarea>
+    <textarea id="inv" aria-label="נוסח ההזמנה · نص الدعوة">${esc(text)}</textarea>
     <div><a class="btn primary" href="${room}" target="_blank" rel="noopener">${L('כנסו לחדר', 'ادخلوا الغرفة')}</a>
     <button class="btn" type="button" id="invCopy">${L('העתק הזמנה', 'انسخ الدعوة')}</button>
     <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">${ICON('whatsapp')} ${L('שלח בוואטסאפ', 'أرسل عبر واتساب')}</a></div>`);
@@ -611,7 +616,7 @@ async function viewTorah(i, anchor) {
     <p class="muted small">${L('מבחר מן המקבילות המובהקות בפרשה. לחצו על מקבילה כדי לקרוא אותה במלואה.', 'مختارات من أوضح التوازيات في البرشا. اضغطوا على أي توازٍ لقراءته كاملًا.')}</p>
     ${keyP.map(([k, p]) => k === 'p' ? parallelCard(p, `b/${i}/${p.c}:${p.v}`, true, { fold: true, pre: 'k', goto: `p-${p.id}` }) : fqCard(p, true, { fold: true, pre: 'kq', goto: `q-${p.id}` })).join('')}</section>` : '';
   const prev = META.parashot.find(p => p.i === i - 1), next = META.parashot.find(p => p.i === i + 1);
-  $('.page', app).innerHTML = `<div class="crumbs">${L('התורה ופירוש האסלאם', 'التوراة وتفسير الإسلام')} · ${L(esc(P.book), esc(P.bookAr || ''))}</div>
+  $('.page', app).innerHTML = `<nav class="crumbs" aria-label="${HEF ? 'מיקום באתר · موقعك في الموقع' : 'موقعك في الموقع · מיקום באתר'}">${L('התורה ופירוש האסלאם', 'التوراة وتفسير الإسلام')} · ${L(esc(P.book), esc(P.bookAr || ''))}</nav>
     <h1>${L(`פרשת ${esc(P.name)}`, `برشا ${esc(P.nameAr || '')}`)}</h1>
     <div class="muted">${L(`${esc(P.book)} ${ref(P.from[0], P.from[1])} – ${ref(P.to[0], P.to[1])} · ${P.verses} פסוקים · ${d.parallels.length + (d.fromQuran || []).length} מקבילות${d.saadia.length ? ` · ${d.saadia.length} הערות רס״ג` : ''}`,
       `${esc(P.bookAr || '')} ${refAr(P.from[0], P.from[1])} – ${refAr(P.to[0], P.to[1])} · ${arNum(P.verses)} آية · ${arNum(d.parallels.length + (d.fromQuran || []).length)} توازيًا`)}</div>
@@ -694,7 +699,7 @@ async function viewQuran(su, v) {
       ${ps.length ? `<div class="layer-par"><h3 class="par-h">${L('תפסיר עם הספר', 'تفسير أهل الكتاب')} <span class="muted small">(${ps.length})</span></h3>${seenHtml(ps.map(x => card(qded.get(x), FOLDED)).join(''))}</div>` : ''}
     </details>`; }).join('');
   const keyP = pickKey(all, x => secOf(x[1]), secs.length);
-  $('.page', app).innerHTML = `<div class="crumbs">${L('הקוראן ותפסיר עם הספר', 'القرآن وتفسير أهل الكتاب')}</div>
+  $('.page', app).innerHTML = `<nav class="crumbs" aria-label="${HEF ? 'מיקום באתר · موقعك في الموقع' : 'موقعك في الموقع · מיקום באתר'}">${L('הקוראן ותפסיר עם הספר', 'القرآن وتفسير أهل الكتاب')}</nav>
     <h1>${L(`סורה ${su}: ${esc(SURA_HE[su])}`, `سورة ${arNum(su)}: ${esc(d.name)}`)}</h1>
     <div class="muted">${L(`${d.verses.length} פסוקים · ${d.parallels.length + d.bible.length} מקבילות`, `${arNum(d.verses.length)} آية · ${arNum(d.parallels.length + d.bible.length)} توازيًا`)}</div>
     ${shareBar(`סורה ${su}: ${SURA_HE[su]}`, `سورة ${d.name}`, 'הסורה בערבית ובתרגום עברי, עם המקבילות מן המקרא ומספרות חז״ל', 'السورة بالعربية وبترجمة عبرية، مع التوازيات من المقرا وأدب الحكماء', `a/${su}`)}
@@ -746,7 +751,7 @@ async function viewNakh(i, anchor) {
     return `<details class="unit" data-unit="${he}" data-unit-ar="${ar}"><summary class="unit-h"><h2>${L(he, ar)}</h2><span class="cnt">${L(`${ps.length} מקבילות`, `${arNum(ps.length)} توازيًا`)}</span></summary>
       <div class="layer-par">${ps.map(item).join('')}</div></details>`; }).join('') : `<div class="layer-par">${all.map(item).join('')}</div>`;
   const keyP = all.length > 5 ? pickKey(all, blockOf, Math.max(blocks.length, 1)) : [];
-  $('.page', app).innerHTML = `<div class="crumbs">${L('נביאים וכתובים', 'الأنبياء والكتب')}</div><h1>${L(esc(d.book), esc(NAKH_AR[d.book] || ''))}</h1><div class="muted">${L(`${all.length} מקבילות`, `${arNum(all.length)} توازيًا`)}</div>
+  $('.page', app).innerHTML = `<nav class="crumbs" aria-label="${HEF ? 'מיקום באתר · موقعك في الموقع' : 'موقعك في الموقع · מיקום באתר'}">${L('נביאים וכתובים', 'الأنبياء والكتب')}</nav><h1>${L(esc(d.book), esc(NAKH_AR[d.book] || ''))}</h1><div class="muted">${L(`${all.length} מקבילות`, `${arNum(all.length)} توازيًا`)}</div>
     ${NAV}
     <div class="units-h"><h2>${L(grouped ? 'המקבילות לפי פרקי הספר' : 'המקבילות', grouped ? 'التوازيات حسب أصحاحات السفر' : 'التوازيات')}</h2>${foldAllBtn()}</div>
     ${body}
@@ -838,7 +843,7 @@ async function viewThemes(code, anchor) {
           ${s.note || s.noteAr ? `<div class="two small note"><div class="col-he">${esc(s.note || '')}</div><div class="col-ar ar" lang="ar">${esc(s.noteAr || '')}</div></div>` : ''}
           ${dtLine(s.dt)}${s.ed ? `<div class="ed">${L(esc(s.ed), esc(s.edAr || ''))}</div>` : ''}${o.goto ? gotoLink(o.goto, 3) : ''}`).replace('class="card-h"', 'class="h"');
     const keyS = (t.sources || []).length > 6 ? kinds.map(([k]) => byKind[k][0]).slice(0, 4) : [];
-    app.innerHTML = `<div class="page"><div class="crumbs"><a href="#/c">${L('נושאים לעיון', 'موضوعات للتأمل')}</a> · ${t.group ? tr(t.group, GROUP_AR) : ''}</div>
+    app.innerHTML = `<div class="page"><nav class="crumbs" aria-label="${HEF ? 'מיקום באתר · موقعك في الموقع' : 'موقعك في الموقع · מיקום באתר'}"><a href="#/c">${L('נושאים לעיון', 'موضوعات للتأمل')}</a> · ${t.group ? tr(t.group, GROUP_AR) : ''}</nav>
       <h1>${L(esc(t.title), esc(t.titleAr || ''))}</h1>
       <div class="chips"><span class="chip">${esc(t.code)}</span>${t.kind ? `<span class="chip">${tr(t.kind, TYPE_AR)}</span>` : ''}${t.sources?.length ? `<span class="chip">${L(`${t.sources.length} מקורות`, `${arNum(t.sources.length)} مصدرًا`)}</span>` : ''}</div>
       ${shareBar(t.title, t.titleAr || t.title, t.summary || '', t.summaryAr || '', `c/${code}`)}
@@ -899,7 +904,7 @@ async function viewAppendix(slug, anchor) {
     const CAT_ORDER = ['ספרות חיצונית', 'יהודי־הלניסטי', 'ברית חדשה', 'חז״ל', 'תרגום', 'אפוקריפה נוצרית', 'נוצרי סורי', 'יהודי – ימי הביניים', 'יהודי – עת חדשה', 'אסלאמי'];
     const cats = {}; CAT_ORDER.forEach(c => (cats[c] = [])); Object.entries(DT).forEach(([k, v]) => { const c = v[6] || 'אחר'; (cats[c] = cats[c] || []).push([k, v]); });
     Object.keys(cats).forEach(c => { if (!cats[c].length) delete cats[c]; });
-    app.innerHTML = `<div class="page"><div class="crumbs"><a href="#/x">${L('נספחים', 'ملاحق')}</a></div><h1>${L('תיארוך המקורות', 'تأريخ المصادر')}</h1>
+    app.innerHTML = `<div class="page"><nav class="crumbs" aria-label="${HEF ? 'מיקום באתר · موقعك في الموقع' : 'موقعك في الموقع · מיקום באתר'}"><a href="#/x">${L('נספחים', 'ملاحق')}</a></nav><h1>${L('תיארוך המקורות', 'تأريخ المصادر')}</h1>
       <p class="muted">${L('זמן החיבור המשוער של המקורות המאוחרים המופיעים באתר. התנ״ך, הקוראן וקובצי החדית׳ אינם מתוארכים. התאריכים הם הערכות מקובלות במחקר, ורבים מהם שנויים במחלוקת.',
         'الزمن التقريبي لتأليف المصادر المتأخرة الواردة في الموقع. لا يُؤرَّخ التناخ ولا القرآن ولا مجاميع الحديث. التواريخ تقديرات شائعة في البحث، وكثير منها موضع خلاف.')}</p>
       ${Object.entries(cats).map(([c, list]) => `<h2>${L(esc(c), esc(DT_CAT_AR[c] || ''))}</h2><div class="dtt">${list.map(([k, v]) => `<div class="dtr"><span class="col-he">${esc(v[0])}</span><span class="col-ar ar" lang="ar">${esc(v[1])}</span><span class="col-he"><b>${esc(v[2])}</b>${v[4] ? ` <span class="muted small">(${esc(v[4])})</span>` : ''}</span><span class="col-ar ar" lang="ar"><b>${esc(v[3])}</b>${v[5] ? ` <span class="muted small">(${esc(v[5])})</span>` : ''}</span></div>`).join('')}</div>`).join('')}</div>`;
@@ -943,7 +948,7 @@ async function viewAppendix(slug, anchor) {
       ${pairs.map(([j, k]) => `<div class="two"><div><span class="fl">${lab(H[j])}</span>${fv(j)}</div><div><span class="fl">${lab(H[k])}</span>${fv(k)}</div></div>`).join('')}
       ${rest.map(j => `<div><span class="fl">${lab(H[j])}</span>${fv(j)}</div>`).join('')}${dtLine((t.dt || [])[ri])}</div>`;
   };
-  app.innerHTML = `<div class="page"><div class="crumbs"><a href="#/x">${L('נספחים', 'ملاحق')}</a></div><h1>${L(esc(t.title), APP_AR[slug])}</h1>
+  app.innerHTML = `<div class="page"><nav class="crumbs" aria-label="${HEF ? 'מיקום באתר · موقعك في الموقع' : 'موقعك في الموقع · מיקום באתר'}"><a href="#/x">${L('נספחים', 'ملاحق')}</a></nav><h1>${L(esc(t.title), APP_AR[slug])}</h1>
     <div class="filter"><input id="af" type="search" placeholder="סינון · تصفية" aria-label="סינון · تصفية"><span class="muted small" id="ac"></span></div>
     <div id="apl">${t.rows.map((r, ri) => card(r, ri)).join('')}</div></div>`;
   const fl = () => { const q = norm($('#af').value); let n = 0; $$('#apl .apx').forEach(x => { const ok = x.dataset.f.includes(q); x.style.display = ok ? '' : 'none'; n += ok; }); $('#ac').innerHTML = L(`${n} רשומות`, `${arNum(n)} سجلًا`); };
@@ -972,8 +977,8 @@ async function viewHadith(i, n) {
     const hm = $('#hmore'); if (hm) hm.onclick = () => { LIMIT += 200; render(); };
     $('#hc').innerHTML = L(`${items.length} חדית׳`, `${arNum(items.length)} حديثًا`);
   };
-  app.innerHTML = `<div class="page"><div class="crumbs"><a href="#/h">${L('חדית׳', 'الحديث')}</a></div><h1>${L(esc(d.collection), esc(cAr))}</h1>
-    <div class="filter"><input id="hf" type="search" placeholder="מספר או מילה · رقم أو كلمة" value="${n ? esc(n) : ''}"><label><input type="checkbox" id="ho" ${only ? 'checked' : ''}> ${L('רק מתורגמים', 'المترجمة فقط')}</label><span class="muted small" id="hc"></span></div><div id="hl"></div></div>`;
+  app.innerHTML = `<div class="page"><nav class="crumbs" aria-label="${HEF ? 'מיקום באתר · موقعك في الموقع' : 'موقعك في الموقع · מיקום באתר'}"><a href="#/h">${L('חדית׳', 'الحديث')}</a></nav><h1>${L(esc(d.collection), esc(cAr))}</h1>
+    <div class="filter"><input id="hf" type="search" placeholder="מספר או מילה · رقم أو كلمة" aria-label="סינון לפי מספר או מילה · تصفية برقم أو كلمة" value="${n ? esc(n) : ''}"><label><input type="checkbox" id="ho" ${only ? 'checked' : ''}> ${L('רק מתורגמים', 'المترجمة فقط')}</label><span class="muted small" id="hc"></span></div><div id="hl"></div></div>`;
   if (n) { only = false; $('#ho').checked = false; }
   $('#hf').oninput = () => { LIMIT = 200; render(); }; $('#ho').onchange = e => { only = e.target.checked; store.set('hTr', only); render(); };
   render();
@@ -983,6 +988,7 @@ async function viewHadith(i, n) {
 const KIND = { b: ['תורה', 'التوراة'], n: ['נ״ך', 'الأنبياء والكتب'], a: ['קוראן – מקבילה', 'القرآن – توازٍ'], t: ['הערת תרגום', 'ملاحظة ترجمة'], c: ['נושא', 'موضوع'],
   x: ['נספח', 'ملحق'], h: ['חדית׳', 'حديث'], s: ['רס״ג', 'سعديا'] };
 async function viewSearch(q) {
+  const myHash = location.hash;
   markTab(''); setTitle('חיפוש · بحث: ' + q);
   $('#q').value = q;
   app.innerHTML = `<div class="page"><h1>${L('חיפוש', 'بحث')}: ${esc(q)}</h1><div class="loading">…</div></div>`;
@@ -997,8 +1003,8 @@ async function viewSearch(q) {
   const draw = qv => {
     const shown = kinds.filter(k => !only || only === k);
     $('#sres').innerHTML = `${shown.map(k => `<h2>${L(...KIND[k])} <span class="muted small">(${byKind[k].length})</span></h2><div class="results">${byKind[k].slice(0, 150).map(r =>
-      `<a class="r" href="#/${r[2]}"><span class="k">${L(...KIND[r[0]])}</span>${esc(r[1])}<span class="s">${snip(r[3], r[4], words)}</span></a>`).join('')}</div>`).join('')}
-      ${(!only || only === 'q') && qv && qv.length ? `<h2>${L('פסוקי קוראן', 'آيات قرآنية')} <span class="muted small">(${qv.length})</span></h2><div class="results">${qv.slice(0, 150).map(r => `<a class="r" href="#/a/${r[0]}/${r[1]}"><span class="k"><bdi dir="ltr">${r[0]}:${r[1]}</bdi></span><span class="s"><span class="l-ar" lang="ar">${snip(r[2], fold(r[2]), words, 200)}</span><span class="l-he">${snip(r[3], fold(r[3]), words, 200)}</span></span></a>`).join('')}</div>` : ''}
+      `<a class="r" href="#/${r[2]}"><span class="k">${L(...KIND[r[0]])}</span>${esc(r[1])}<span class="s">${snip(r[3], r[4], words)}</span></a>`).join('')}</div>${byKind[k].length > 150 ? `<p class="muted small">${L(`מוצגות 150 מתוך ${byKind[k].length}`, `يُعرض ${arNum(150)} من ${arNum(byKind[k].length)}`)}</p>` : ''}`).join('')}
+      ${(!only || only === 'q') && qv && qv.length ? `<h2>${L('פסוקי קוראן', 'آيات قرآنية')} <span class="muted small">(${qv.length})</span></h2><div class="results">${qv.slice(0, 150).map(r => `<a class="r" href="#/a/${r[0]}/${r[1]}"><span class="k"><bdi dir="ltr">${r[0]}:${r[1]}</bdi></span><span class="s"><span class="l-ar" lang="ar">${snip(r[2], fold(r[2]), words, 200)}</span><span class="l-he">${snip(r[3], fold(r[3]), words, 200)}</span></span></a>`).join('')}</div>${qv.length > 150 ? `<p class="muted small">${L(`מוצגות 150 מתוך ${qv.length}`, `يُعرض ${arNum(150)} من ${arNum(qv.length)}`)}</p>` : ''}` : ''}
       ${qv === null ? `<p class="muted">${L('מחפש גם בפסוקי הקוראן…', 'جارٍ البحث في آيات القرآن أيضًا…')}</p>` : ''}
       ${qv && !res.length && !qv.length ? `<p>${L('לא נמצאו תוצאות. נסו מילה אחרת, בלי ניקוד.', 'لم يُعثر على نتائج. جرّبوا كلمة أخرى دون تشكيل.')}</p>` : ''}`;
   };
@@ -1012,7 +1018,7 @@ async function viewSearch(q) {
   const qi = await J('search_quran.json');
   if (!qi.folded) { if (HETR === 'mh') qi.forEach(r => { if (r[4]) [r[3], r[4]] = [r[4], r[3]]; }); qi.folded = qi.map(r => [fold(r[2]), fold(r[3]), fold(r[4])]); }
   const qv = qi.filter((r, k) => hit(qi.folded[k][0]) || hit(qi.folded[k][1]) || hit(qi.folded[k][2]));
-  if (location.hash.startsWith('#/search/')) paint(qv);
+  if (location.hash === myHash) paint(qv);       // UX-007: a newer search may have started meanwhile
 }
 /* letter folding that keeps string length, so a match in the folded text marks the same span in the displayed text */
 const FOLD = { 'إ': 'ا', 'أ': 'ا', 'آ': 'ا', 'ٱ': 'ا', 'ؤ': 'و', 'ئ': 'ي', 'ى': 'ي', 'ة': 'ه', '״': '"', '׳': "'", '־': ' ' };

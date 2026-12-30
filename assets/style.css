@@ -353,3 +353,7 @@ details.refs-all > .fieldrow{padding:0 12px}
 .static .related{border-top:1px solid var(--line);margin-top:22px;padding-top:4px}
 .static .related h2{font-size:1.05em;margin:14px 0 4px}
 .static .intro{color:var(--muted)}
+/* UX-008 (31.12.2026): touch targets for the dialog close button and the translation switch; anchor offset on phones (the header is not sticky there); dialog border for dark mode */
+@media (pointer: coarse){.modal-box .x,.trsw button{min-width:44px;min-height:44px}}
+@media(max-width:700px){#app [id]{scroll-margin-top:64px}}
+.modal-box{border:1px solid var(--line);box-shadow:0 8px 28px rgba(0,0,0,.25)}
